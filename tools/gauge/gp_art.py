@@ -215,7 +215,7 @@ def boost_images(theme):
     out[56300] = png(boost_background(theme).convert("RGB"))
     bars = {s: png(boost_bar(s, 32, (240, 12), p), 4) for s in range(33)}
     vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 4) for s in range(21)}
-    dials = {s: png(boost_dial(s, 12, p), 6) for s in range(13)}
+    dials = {s: png(boost_dial(s, 12, p), 8) for s in range(13)}   # 8색 이상이어야 흰 바늘이 남음
     # 한글판 프로그램은 팔레트 0 만 씀(차 강조색 무시) → 한 벌만
     for s in range(33): out[55000 + s] = bars[s]
     for s in range(21): out[58000 + s] = vbars[s]
@@ -224,7 +224,7 @@ def boost_images(theme):
     for sig, (wide, narrow) in enumerate(KO_NAMES):
         out[59000 + sig * 2] = png(name_image(wide, 216, 40, 26), 8)
         out[59000 + sig * 2 + 1] = png(name_image(narrow, 120, 46, 26), 8)
-    out[57001] = png(boost_dial(0, 12, p, empty=True), 40)
+    out[57001] = png(boost_dial(0, 12, p, empty=True), 8)
     warn, d = canvas(1172, 43)
     chamfer(d, (0, 0, 1172 * SS - 1, 43 * SS - 1), 10 * SS, fill=(150, 20, 26, 255), outline=RED, width=2 * SS)
     out[56999] = png(down(warn))
