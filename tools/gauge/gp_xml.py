@@ -110,6 +110,16 @@ def boost(xml_text):
             _props(_by_id(comps, 280 + i), x=X + 50, y=Y + 52, w=40, h=250)
             _props(_by_id(comps, 290 + i), x=X + 22, y=Y + 128, w=96, h=96)
             _props(_by_id(comps, 310 + i), x=X + 14, y=Y + 304, w=112, h=54)
+    # 칸 이름: 글자(라벨) 대신 그림(한글 GP 글씨체). 한글판 프로그램이 모델 390+i 에 59000+신호*2(+1) 를 넣음
+    for i in range(9):
+        lab = _by_id(comps, 260 + i)
+        pr = {p.get("id"): p.get("value") for p in lab.iter("property")}
+        idx = list(comps).index(lab)
+        comps.remove(lab)
+        img = ET.Element("image", id=str(260 + i), model=str(390 + i))
+        _props(img, x=pr["20"], y=pr["21"], w=pr["9"], h=pr["10"]); _image_props(img)
+        comps.insert(idx, img)
+        _new_image_model(app, 390 + i, 57000)
     # 화면 버튼(그림은 바탕에, 위에 투명 버튼). 투명 이미지 모델 66 → 57000
     _new_image_model(app, 66, 57000)
     actions = {"설정": 520, "게이지 구성": 500, "막대": 2060, "원형": 2061}
@@ -227,6 +237,28 @@ def launch(xml_text):
     _new_image_model(app, 90, 57912)
     for k, (x0, x1, mode) in enumerate(A.L_MODE_BTNS):
         _button(comps, 240 + k, 41 + mode, 90, 52 + x0, 10 + 16, x1 - x0, 44)
+    # 최고 기록(작은 금색 숫자 5칸, 한글판 프로그램이 모델 110~114 를 채움)
+    bx, by = A.L_BEST
+    for k in range(5):
+        _new_image_model(app, 110 + k, 57861)
+        e = ET.SubElement(comps, "image", id=str(250 + k), model=str(110 + k))
+        _props(e, x=52 + bx + k * 34, y=10 + by, w=34, h=50); _image_props(e)
+    # 기록 초기화 → 확인 화면(101) → '기록 지우기'(동작 45, 한글판 프로그램) / '취소'
+    acts = app.find("actions")
+    ET.SubElement(acts, "hmiAction", id="46", target="101")
+    comb = ET.SubElement(acts, "combinedAction", id="60")
+    ca = ET.SubElement(comb, "actions")
+    ET.SubElement(ca, "raAction", id="45")
+    ET.SubElement(ca, "hmiAction", id="61", target="100")
+    ET.SubElement(acts, "hmiAction", id="62", target="100")
+    r0, r1 = A.L_RESET_BTN
+    _button(comps, 245, 46, 90, 52 + r0, 10 + 16, r1 - r0, 44)
+    states = app.find("hmiStates")
+    conf = ET.Element("hmiState", id="101", parentId="100", text="이 구간 기록을 지울까요?")
+    cc = ET.SubElement(conf, "components")
+    ET.SubElement(cc, "button", id="300", action="60", text="기록 지우기 (최고·최근 3회)")
+    ET.SubElement(cc, "button", id="301", action="62", text="취소")
+    states.insert(1, conf)
     return _dump(root)
 
 

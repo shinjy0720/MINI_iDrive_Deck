@@ -105,6 +105,10 @@ def button_art(d, box, text, p, on=False, icon=None, size=24):
     f = font(KB, size); tw = d.textlength(text, font=f); iw = 30 * SS if icon else 0
     tx = (x0 + x1) / 2 - (tw + iw) / 2
     if icon == "gear": gear(d, tx + 11 * SS, (y0 + y1) / 2, 11 * SS)
+    if icon == "reset":
+        cx, cy, r = tx + 11 * SS, (y0 + y1) / 2, 10 * SS
+        d.arc((cx - r, cy - r, cx + r, cy + r), 40, 330, fill=WHITE, width=3 * SS)
+        d.polygon([(cx + r * .95, cy - r * .9), (cx + r * 1.05, cy - r * .05), (cx + r * .25, cy - r * .35)], fill=WHITE)
     d.text((tx + iw, (y0 + y1) / 2), text, font=f, fill=WHITE, anchor="lm")
 
 
@@ -186,16 +190,40 @@ def boost_dial(step, steps, p, empty=False):
     return down(im)
 
 
+KO_NAMES = (("터보 부스트", "부스트"), ("공기 연료 비율", "공연비"), ("점화시기", "점화"), ("흡기 온도", "흡기"),
+            ("변속기 온도", "변속기"), ("레일 압력", "레일"), ("유압", "유압"), ("냉각수 온도", "냉각수"),
+            ("에탄올", "에탄올"), ("엔진 오일 온도", "오일"), ("배터리 전압", "전압"), ("엔진 RPM", "RPM"),
+            ("속도", "속도"), ("엔진 사용률", "사용률"), ("매니폴드 압력", "MAP"), ("공기량", "공기량"),
+            ("스로틀", "스로틀"), ("대기압", "대기압"), ("외기 온도", "외기"), ("연료 소모율", "연료"),
+            ("연료량", "연료량"), ("가속 페달", "페달"), ("점화 진각", "진각"), ("엔진 사용률 (절대)", "절대"),
+            ("단기 연료 보정", "단기"), ("장기 연료 보정", "장기"), ("단기 연료 보정 2", "단기2"), ("장기 연료 보정 2", "장기2"),
+            ("목표 람다", "람다"), ("촉매 온도", "촉매"), ("목표 스로틀", "목표"), ("인터쿨러 냉각수", "IC"))
+NAME_FONT = os.environ.get("FONT_NAME", "/tmp/ci/wv/fonts/Pretendard-Bold.otf")
+
+
+def name_image(text, w, h, size):
+    """칸 이름(GP 글씨체, 밝은 회색). 넓이에 맞게 글자 크기를 줄임."""
+    im, d = canvas(w, h)
+    sz = size
+    while sz > 16 and d.textlength(text, font=font(NAME_FONT, sz)) > (w - 4) * SS: sz -= 1
+    d.text((2 * SS, h / 2 * SS), text, font=font(NAME_FONT, sz), fill=(214, 218, 224, 255), anchor="lm")
+    return down(im)
+
+
 def boost_images(theme):
     p = pal(theme); out = {}
     out[56300] = png(boost_background(theme).convert("RGB"))
     bars = {s: png(boost_bar(s, 32, (240, 12), p), 4) for s in range(33)}
     vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 4) for s in range(21)}
     dials = {s: png(boost_dial(s, 12, p), 6) for s in range(13)}
-    for pal_i in range(PALETTES):
-        for s in range(1 if pal_i else 0, 33): out[55000 + pal_i * 32 + s] = bars[s]
-        for s in range(1 if pal_i else 0, 21): out[58000 + pal_i * 20 + s] = vbars[s]
-        for s in range(13): out[57001 + 1 + pal_i * 13 + s] = dials[s]
+    # 한글판 프로그램은 팔레트 0 만 씀(차 강조색 무시) → 한 벌만
+    for s in range(33): out[55000 + s] = bars[s]
+    for s in range(21): out[58000 + s] = vbars[s]
+    for s in range(13): out[57001 + 1 + s] = dials[s]
+    # 칸 이름 그림: 59000 + 신호*2 (+1 세로 칸). 프로그램(ko_names.h)과 같은 이름
+    for sig, (wide, narrow) in enumerate(KO_NAMES):
+        out[59000 + sig * 2] = png(name_image(wide, 216, 40, 26), 8)
+        out[59000 + sig * 2 + 1] = png(name_image(narrow, 120, 46, 26), 8)
     out[57001] = png(boost_dial(0, 12, p, empty=True), 40)
     warn, d = canvas(1172, 43)
     chamfer(d, (0, 0, 1172 * SS - 1, 43 * SS - 1), 10 * SS, fill=(150, 20, 26, 255), outline=RED, width=2 * SS)
@@ -319,7 +347,10 @@ L_BG, L_BIG, L_GOLD, L_SMALL, L_STATUS, L_BAR, L_BAR_STEPS = 57800, 57810, 57830
 L_W, L_H = 1104, 420
 L_MODES = (("0–60", "mph"), ("60–130", "mph"), ("0–100", "km/h"), ("100–200", "km/h"))
 L_MODE_BTNS = ((24, 194, 2), (202, 372, 3))       # (x0, x1, 모드 번호) 패널 기준, y 16..60
-L_STATUS_RECT = (400, 16, 680, 44)                 # 패널 기준 x, y, w, h
+L_STATUS_RECT = (380, 16, 420, 44)                 # 패널 기준 x, y, w, h
+L_RESET_BTN = (816, 1080)                          # 기록 초기화 버튼(패널 기준 x0, x1, y 16..60)
+L_BEST = (850, 130)                                # 최고 기록 숫자(작은 금색 5칸) 패널 기준 x, y
+L_GOLD_SMALL = 57913
 L_CARDS = ("지금 속도", "기록 1", "기록 2", "기록 3")
 L_CARD_Y, L_CARD_W, L_CARD_H, L_CARD_GAP = 300, 258, 104, 12
 L_STATUSES = (("idle", "정차하면 준비됩니다", None), ("ready", "준비됨 — 출발하세요", GREEN), ("running", "측정 중", (255, 190, 40, 255)),
@@ -337,6 +368,8 @@ def launch_background(theme, mode):
     tile(d, (0, 0, (L_W - 1) * SS, (L_H - 1) * SS), p, c=20)
     for x0, x1, m in L_MODE_BTNS:
         button_art(d, (x0, 16, x1, 60), L_MODES[m][0], p, on=(m == mode))
+    button_art(d, (L_RESET_BTN[0], 16, L_RESET_BTN[1], 60), "기록 초기화", p, icon="reset")
+    d.text(((L_BEST[0] + 85) * SS, (L_BEST[1] - 16) * SS), "최고 기록", font=font(KB, 22), fill=p["sub"], anchor="mm")
     d.text((382 * SS, 38 * SS), "km/h", font=font(KR, 18), fill=p["sub"], anchor="rm") if False else None
     lim, unit = L_MODES[mode]
     sub = p["sub"]
@@ -366,7 +399,7 @@ def launch_images(theme):
             res.append(png(down(im)))
         return res
     for base, g in ((L_BIG, glyphs(112, 168, 150, p["ink"])), (L_GOLD, glyphs(112, 168, 150, GOLD, True)),
-                    (L_SMALL, glyphs(34, 50, 42, p["ink"]))):
+                    (L_SMALL, glyphs(34, 50, 42, p["ink"])), (L_GOLD_SMALL, glyphs(34, 50, 42, GOLD))):
         for k, data in enumerate(g): out[base + k] = data
     x, y, w, h = L_STATUS_RECT
     for k, (_, text, col) in enumerate(L_STATUSES):

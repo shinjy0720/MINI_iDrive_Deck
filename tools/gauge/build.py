@@ -82,15 +82,27 @@ def copy_app(appdir: Path, dest_app: Path, mapping=None, theme=None):
         art = HERE / "art" / theme / (name + ".zip")
         imgs = dest_app / (name + "_ALL_Images.zip")
         if art.is_file() and imgs.is_file():
-            merge_images(imgs, art)
+            merge_images(imgs, art, name)
+        # 한글판 프로그램(native/build.sh 로 만든 것)이 있으면 원작 .so 대신 넣음
+        so = HERE.parent.parent / "native" / "out" / ("lib" + name + ".so")
+        if so.is_file():
+            shutil.copyfile(so, dest_app / ("lib" + name + ".so"))
 
 
-def merge_images(target: Path, overlay: Path):
+# 한글판 프로그램이 안 쓰는 원작 그림(차 강조색 팔레트 1~16 — 막대·세로·원형)은 빼서 이미지 묶음을 가볍게
+DROP = {"BoostDeck": [(55033, 55600), (58021, 58400), (57015, 57300)]}
+
+
+def merge_images(target: Path, overlay: Path, app: str = ""):
     """원작 이미지 묶음 + 우리 PNG(같은 번호는 우리 것)."""
     with ZipFile(overlay) as o:
         ours = {i.filename: o.read(i) for i in o.infolist()}
+
+    def dropped(n):
+        stem = n[:-4]
+        return stem.isdigit() and any(a <= int(stem) < b for a, b in DROP.get(app, []))
     with ZipFile(target) as t:
-        orig = [(i.filename, t.read(i)) for i in t.infolist() if i.filename not in ours]
+        orig = [(i.filename, t.read(i)) for i in t.infolist() if i.filename not in ours and not dropped(i.filename)]
     with ZipFile(target, "w", ZIP_DEFLATED) as z:
         for n, d in sorted(orig + list(ours.items())):
             z.writestr(ZipInfo(n, date_time=(2026, 12, 19, 0, 0, 0)), d, ZIP_DEFLATED)

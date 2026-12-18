@@ -1,0 +1,4 @@
+// std::string is only named (bmw::PluginApp::getCapabilities mangles as RKSs) and sized (one pointer, as in GCC 4.4's COW string)
+namespace std { template <class C> struct char_traits; template <class T> class allocator;
+template <class C, class T, class A> class basic_string { C* _M_p; };
+typedef basic_string<char, char_traits<char>, allocator<char> > string; }
