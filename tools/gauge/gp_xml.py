@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+MINI GP 한글판 화면 XML 만들기.
+
+원작 앱의 XML(원작 릴리스 그대로)을 받아 MINI 용으로 구조를 바꾼다. 프로그램(.so)은 건드리지 않으므로
+원작 프로그램이 이미 가진 동작 번호(action)와 모델 번호만 쓴다. 이미지 번호·크기는 gp_art.py 와 짝.
+
+- 실시간 게이지(BoostDeck): 칸 높이를 줄이고 아래에 화면 버튼 줄(설정 / 게이지 구성 / 막대 / 원형),
+  선택 목록에서 MINI 에 없는 항목 빼기, 설정에서 화면 버튼과 겹치는 줄·DCT 줄 빼기.
+- 변속 게이지(ShiftDeck): 원작 프로그램(400+i 동작, 21단계)에 맞는 XML 을 새로 씀 — 프리셋 줄, 6,000~7,000.
+- 런치/가속 타이머(LaunchDeck): 0–100·100–200 화면 버튼, 상태 줄 자리 옮김, mph 구간 메뉴 뺌.
+- 엔진 고장 코드(EngineCodes): GP 바탕 + 화면 버튼(읽기 / 다음 쪽 / 지우기), 확인 화면에 '취소'.
+표준 라이브러리만 사용.
+"""
+import xml.etree.ElementTree as ET
+
+import gp_art as A
+
+# MINI 에서 값이 안 나오는 신호(선택 목록에서 뺌) — 원작 SIGNAL 이름 그대로
+BOOST_DROP = {"Active ethanol", "STFT bank 2", "LTFT bank 2", "Intercooler coolant", "Outside air", "Fuel level", "Fuel rate"}
+# 설정에서 뺄 줄: DCT 온도(실험, M DCT 용), 게이지 스타일(화면 버튼), 게이지 구성(화면 버튼)
+BOOST_SETTINGS_DROP = {"1880", "123", "1050"}
+
+
+def _props(el, **kv):
+    props = el.find("properties")
+    if props is None:
+        props = ET.SubElement(el, "properties")
+    have = {p.get("id"): p for p in props.findall("property")}
+    for k, v in kv.items():
+        pid = {"x": "20", "y": "21", "w": "9", "h": "10"}[k]
+        if pid in have:
+            have[pid].set("value", str(v))
+        else:
+            ET.SubElement(props, "property", id=pid, value=str(v))
+    return el
+
+
+def _image_props(el):
+    props = el.find("properties")
+    ids = {p.get("id") for p in props.findall("property")}
+    if "2" not in ids: ET.SubElement(props, "property", id="2", value="false")
+    if "3" not in ids: ET.SubElement(props, "property", id="3", value="true")
+
+
+def _button(parent, ident, action, model, x, y, w, h):
+    b = ET.SubElement(parent, "button", id=str(ident), action=str(action), imageModel=str(model))
+    _props(b, x=x, y=y, w=w, h=h)
+    return b
+
+
+def _model_ids(app):
+    return {m.get("id") for m in app.find("models")}
+
+
+def _new_image_model(app, ident, image):
+    assert str(ident) not in _model_ids(app), "model id 충돌: %s" % ident
+    ET.SubElement(app.find("models"), "imageIdModel", id=str(ident), imageId=str(image))
+
+
+def _state(app, ident):
+    for st in app.iter("hmiState"):
+        if st.get("id") == str(ident):
+            return st
+    raise KeyError("state %s 없음" % ident)
+
+
+def _by_id(parent, ident):
+    for e in parent.iter():
+        if e.get("id") == str(ident) and e is not parent:
+            return e
+    raise KeyError("id %s 없음" % ident)
+
+
+def _remove(parent, pred):
+    n = 0
+    for p in list(parent.iter()):
+        for c in list(p):
+            if pred(c):
+                p.remove(c); n += 1
+    return n
+
+
+def _dump(root):
+    ET.indent(root, space="  ")
+    return ET.tostring(root, encoding="unicode", xml_declaration=False).join(
+        ["<?xml version='1.0' encoding='utf-8'?>\n", "\n"])
+
+
+# ------------------------------------------------------------------------------------------- BoostDeck
+def boost(xml_text):
+    root = ET.fromstring(xml_text)
+    app = root.find("pluginApp")
+    main = _state(app, 100)
+    comps = main.find("components")
+    # 바탕: 버튼 줄까지 덮도록 420
+    _props(_by_id(comps, 209), x=24, y=13, w=1172, h=420)
+    # 칸 배치(gp_art.boost_tile_xy 와 같음). 이름 y+10, 값 y+46, 막대 y+150, 원형 y+84
+    for i in range(9):
+        x, y = A.boost_tile_xy(i)
+        X, Y = x + 24, y + 13
+        if i < 8:
+            _props(_by_id(comps, 260 + i), x=X + 15, y=Y + 10, w=216, h=40)
+            _props(_by_id(comps, 310 + i), x=X + 15, y=Y + 46, w=216, h=48)
+            _props(_by_id(comps, 280 + i), x=X + 15, y=Y + 150, w=210, h=15)
+            _props(_by_id(comps, 290 + i), x=X + 67, y=Y + 84, w=96, h=96)
+        else:
+            _props(_by_id(comps, 260 + i), x=X + 10, y=Y + 10, w=120, h=46)
+            _props(_by_id(comps, 280 + i), x=X + 50, y=Y + 52, w=40, h=250)
+            _props(_by_id(comps, 290 + i), x=X + 22, y=Y + 128, w=96, h=96)
+            _props(_by_id(comps, 310 + i), x=X + 14, y=Y + 304, w=112, h=54)
+    # 화면 버튼(그림은 바탕에, 위에 투명 버튼). 투명 이미지 모델 66 → 57000
+    _new_image_model(app, 66, 57000)
+    actions = {"설정": 520, "게이지 구성": 500, "막대": 2060, "원형": 2061}
+    y0, y1 = A.BOOST_BTN_Y
+    for k, (x0, x1, text, _) in enumerate(A.BOOST_BUTTONS):
+        _button(comps, 600 + k, actions[text], 66, x0 + 24, y0 + 13, x1 - x0, y1 - y0)
+    # 막대/원형 선택은 원작의 '게이지 스타일' 설정 동작을 그대로 쓰되, 고른 뒤 게이지 화면으로 돌아오게
+    for cid in ("2060", "2061"):
+        comb = _by_id(app.find("actions"), cid)
+        for h in comb.iter("hmiAction"):
+            h.set("target", "100")
+    # 설정: DCT·게이지 스타일·게이지 구성 줄 빼기
+    settings = _state(app, 520)
+    _remove(settings, lambda c: c.tag == "button" and c.get("id") in BOOST_SETTINGS_DROP)
+    # 게이지 선택 목록(510~518): MINI 에서 안 나오는 신호 빼기
+    for sid in range(510, 519):
+        st = _state(app, sid)
+        _remove(st, lambda c: c.tag == "radiobutton" and c.get("text") in BOOST_DROP)
+    # '속도' 단위 화면 제목(신호 이름 'Speed' 와 글자가 같아 번역표와 따로)
+    _state(app, 522).set("text", "속도 단위")
+    return _dump(root)
+
+
+# ------------------------------------------------------------------------------------------- ShiftDeck
+def shift(xml_text):
+    """원작 패키지의 XML 은 프로그램과 안 맞아(예전 5단계) 새로 쓴다. entryButton·미리보기 등은 원작 것을 둔다."""
+    root = ET.fromstring(xml_text)
+    app = root.find("pluginApp")
+    app.set("text", "변속 게이지")
+    # 동작
+    acts = app.find("actions"); acts.clear()
+    ET.SubElement(acts, "hmiAction", id="10", target="100")
+    ET.SubElement(acts, "hmiAction", id="40", target="101")
+    ET.SubElement(acts, "hmiAction", id="48", target="102")
+    for i in range(len(A.SH_TARGETS)):
+        ET.SubElement(acts, "raAction", id=str(400 + i))
+    ET.SubElement(acts, "raAction", id="46")
+    ET.SubElement(acts, "raAction", id="47")
+    # 모델: 원작 미리보기 모델(648xx·65300)은 두고 나머지는 새로
+    models = app.find("models")
+    keep = [m for m in models if m.get("id") in ("65300", "64801", "64803")]
+    models.clear()
+    ET.SubElement(models, "raDataModel", id="53", modelType="Richtext")
+    ET.SubElement(models, "raDataModel", id="58", modelType="Richtext")
+    init = {54: A.SH_SWEEP, 55: A.SH_LIGHT, 56: A.SH_TARGET + 5, 57: A.SH_OFF, 60: A.SH_DIGIT + 11, 61: A.SH_DIGIT + 11,
+            62: A.SH_DIGIT + 11, 63: A.SH_DIGIT + 0, 64: A.SH_SPEED_KMH, 65: A.SH_RPM_LEGEND, 66: A.SH_SCALE,
+            67: A.SH_LOWER, 68: A.SH_MARK + 5, 70: A.SH_DIGIT + 11, 71: A.SH_DIGIT + 11, 72: A.SH_DIGIT + 0,
+            73: 56661, 74: A.SH_LOWER}
+    for mid, img in init.items():
+        ET.SubElement(models, "imageIdModel", id=str(mid), imageId=str(img))
+    for m in keep:
+        models.append(m)
+    states = app.find("hmiStates")
+    preview = [s for s in states if s.get("id") == "64800"]
+    states.clear()
+    main = ET.SubElement(states, "hmiState", id="100", text="변속 게이지")
+    opts = ET.SubElement(main, "optionComponents")
+    ET.SubElement(opts, "button", id="30", action="40", text="변속 알림 RPM")
+    ET.SubElement(opts, "button", id="31", action="48", text="속도 단위")
+    comps = ET.SubElement(main, "components")
+    L = 52
+
+    def img(ident, model, x, y, w, h):
+        e = ET.SubElement(comps, "image", id=str(ident), model=str(model)); _props(e, x=x, y=y, w=w, h=h); _image_props(e)
+
+    img(199, 73, L, 10, 1104, 420)            # GP 바탕(우리 추가)
+    img(201, 55, L, 10, 1104, 76)             # 시프트 라이트
+    img(210, 64, 72, 92, 200, 179)            # 속도 글자
+    img(216, 70, 72, 120, 67, 109)
+    img(217, 71, 139, 120, 67, 109)
+    img(218, 72, 206, 120, 67, 109)
+    img(206, 60, 470, 100, 64, 100)           # RPM 숫자
+    img(207, 61, 534, 100, 64, 100)
+    img(208, 62, 598, 100, 64, 100)
+    img(209, 63, 662, 100, 64, 100)
+    img(211, 65, 584, 200, 68, 35)            # 'RPM'
+    img(202, 56, 990, 96, 153, 135)           # 변속 알림 큰 숫자
+    img(203, 57, 454, 196, 350, 42)           # 변속!
+    img(200, 54, L, 262, 1104, 80)            # 변속 막대
+    img(212, 66, L, 342, 1104, 40)            # 눈금 0~7
+    img(214, 68, L, A.SH_MARK_Y, 1104, A.SH_MARK_H)   # ▼ + 프리셋 줄(지금 값 빨강)
+    # 프리셋 버튼(투명) — 위 그림 위에
+    ET.SubElement(models, "imageIdModel", id="75", imageId=str(A.SH_LOWER))
+    py = A.SH_MARK_Y + A.SH_PRESET_Y
+    for k, (bx0, bx1) in enumerate(A.shift_preset_boxes()):
+        act = 400 + A.SH_TARGETS.index(A.SH_PRESETS[k]) if k < len(A.SH_PRESETS) else 40
+        _button(comps, 230 + k, act, 75, L + bx0, py, bx1 - bx0, A.SH_PRESET_H)
+    # 변속 알림 목록(6,000~7,000)
+    lst = ET.SubElement(states, "hmiState", id="101", parentId="100", text="변속 알림 RPM")
+    c = ET.SubElement(lst, "components")
+    ET.SubElement(c, "label", id="300", model="53")
+    for i, rpm in enumerate(A.SH_TARGETS):
+        if rpm > 7000: break
+        ET.SubElement(c, "button", id=str(301 + i), action=str(400 + i), text=f"{rpm:,} RPM")
+    spd = ET.SubElement(states, "hmiState", id="102", parentId="100", text="속도 단위")
+    c = ET.SubElement(spd, "components")
+    ET.SubElement(c, "label", id="340", model="58")
+    ET.SubElement(c, "button", id="341", action="47", text="km/h")
+    ET.SubElement(c, "button", id="342", action="46", text="mph")
+    for s in preview:
+        states.append(s)
+    return _dump(root)
+
+
+# ------------------------------------------------------------------------------------------- LaunchDeck
+def launch(xml_text):
+    root = ET.fromstring(xml_text)
+    app = root.find("pluginApp")
+    main = _state(app, 100)
+    opts = main.find("optionComponents")
+    _remove(opts, lambda c: c.tag == "button" and c.get("action") in ("41", "42"))
+    comps = main.find("components")
+    sx, sy, sw, sh = A.L_STATUS_RECT
+    _props(_by_id(comps, 201), x=52 + sx, y=10 + sy, w=sw, h=sh)
+    _new_image_model(app, 90, 57912)
+    for k, (x0, x1, mode) in enumerate(A.L_MODE_BTNS):
+        _button(comps, 240 + k, 41 + mode, 90, 52 + x0, 10 + 16, x1 - x0, 44)
+    return _dump(root)
+
+
+# ------------------------------------------------------------------------------------------- EngineCodes
+def codes(xml_text):
+    root = ET.fromstring(xml_text)
+    app = root.find("pluginApp")
+    _new_image_model(app, 96, A.E_BG)
+    _new_image_model(app, 97, 56701)
+    ET.SubElement(app.find("actions"), "hmiAction", id="26", target="101")
+    main = _state(app, 101)
+    comps = main.find("components")
+    bg = ET.Element("image", id="400", model="96"); _props(bg, x=40, y=10, w=A.E_W, h=A.E_H); _image_props(bg)
+    comps.insert(0, bg)
+    acts = {"엔진 코드 읽기": 23, "다음 쪽": 29, "코드 지우기": 25}
+    read = _by_id(comps, 310)
+    comps.remove(read)
+    for k, (x0, x1, t) in enumerate(A.E_BTNS):
+        _button(comps, 410 + k, acts[t], 97, 40 + x0, 10 + 356, x1 - x0, 52)
+    confirm = _state(app, 102)
+    c = confirm.find("components")
+    ET.SubElement(c, "button", id="345", action="26", text="취소")
+    return _dump(root)
+
+
+BUILDERS = {"BoostDeck": boost, "ShiftDeck": shift, "LaunchDeck": launch, "EngineCodes": codes}

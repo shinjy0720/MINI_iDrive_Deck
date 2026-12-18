@@ -1,0 +1,70 @@
+name: Import releases from MINI-Custom-App-Installer
+
+# 2026-12-19 iDrive 게이지 레포 분리(예전 2026-12-16 분리와 같은 방식): 설치 앱 레포의 예전 릴리스를 이 레포에 다시 만든다(태그·제목·설명·프리릴리스·파일 그대로, 오래된 것부터).
+# 이미 있는 태그는 건너뜀(몇 번 돌려도 같음). 원본 삭제는 설치 앱 레포의 delete-moved-releases.yml 이 이 레포와 대조해서 한다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pattern:
+        description: "태그 정규식"
+        required: true
+        default: "^gauge-v"
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATTERN: ${{ github.event.inputs.pattern }}
+          SRC: shinjy0720/MINI-Custom-App-Installer
+          DST: ${{ github.repository }}
+        shell: bash
+        run: |
+          cat > /tmp/imp.py <<"PY"
+          import json, os, re, subprocess, tempfile
+          src, dst, pat = os.environ["SRC"], os.environ["DST"], re.compile(os.environ["PATTERN"])
+          def api(*a, inp=None):
+              r = subprocess.run(["gh", "api", *a], capture_output=True, input=inp)
+              if r.returncode:
+                  raise SystemExit("gh api %s: %s %s" % (a[:4], r.stdout[:400], r.stderr[:400]))
+              return r.stdout
+          def releases(repo):
+              out, page = [], 1
+              while True:
+                  lst = json.loads(api("repos/%s/releases?per_page=100&page=%d" % (repo, page)))
+                  out += lst
+                  if len(lst) < 100:
+                      return out
+                  page += 1
+          have = {r["tag_name"] for r in releases(dst)}
+          todo = sorted([r for r in releases(src) if pat.search(r["tag_name"]) and not r["draft"]],
+                        key=lambda r: r["published_at"] or r["created_at"])
+          print("%d releases match, %d already here" % (len(todo), len([r for r in todo if r["tag_name"] in have])))
+          for n, r in enumerate(todo, 1):
+              if r["tag_name"] in have:
+                  continue
+              d = tempfile.mkdtemp()
+              files = []
+              for a in r["assets"]:
+                  p = os.path.join(d, a["name"])
+                  open(p, "wb").write(api("-H", "Accept: application/octet-stream", a["url"]))
+                  assert os.path.getsize(p) == a["size"], (a["name"], os.path.getsize(p), a["size"])
+                  files.append(p)
+              body = {"tag_name": r["tag_name"], "name": r["name"] or r["tag_name"], "body": r["body"] or "",
+                      "prerelease": r["prerelease"], "target_commitish": os.environ.get("GITHUB_SHA", "main")}
+              rel = json.loads(api("-X", "POST", "repos/%s/releases" % dst, "--input", "-", inp=json.dumps(body).encode()))
+              for p in files:
+                  name = os.path.basename(p)
+                  api("-X", "POST", "https://uploads.github.com/repos/%s/releases/%d/assets?name=%s" % (dst, rel["id"], name),
+                      "-H", "Content-Type: " + ("application/zip" if name.endswith(".zip") else "text/plain"), "--input", p)
+              print(n, r["tag_name"], "copied", len(files), "files", flush=True)
+          print("done")
+          PY
+          python3 /tmp/imp.py
+

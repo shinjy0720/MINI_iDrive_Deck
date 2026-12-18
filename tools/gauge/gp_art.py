@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+MINI GP 스타일 iDrive 게이지 이미지 생성기 (화이트 / 블랙 두 테마).
+
+원작 ID6 Apps(inotbarnacle/ID6_apps_prerelease, MIT)의 이미지 번호·크기 규칙(tools/make_bars.py,
+make_boostdeck_extended.py, shift_art.py, launch_art.py)에 맞춰 우리 그림을 새로 그린다.
+결과: art/<theme>/<App>.zip  (원작 이미지 묶음 위에 덮어쓸 PNG 들) — build.py 가 합친다.
+
+로컬에서 한 번 돌려 결과 zip 을 커밋한다(CI 에 한글 글꼴이 없어도 되게).
+  python3 tools/gauge/gp_art.py
+필요: Pillow, Noto Sans CJK(한글), Pretendard ExtraBold(숫자, OFL) — 경로는 아래 FONT_* 환경변수로 바꿀 수 있음.
+"""
+import io, math, os, sys
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+try:                                       # build.py(CI)는 번호·배치 상수만 쓰므로 Pillow 없이도 읽히게
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+except ImportError:                        # pragma: no cover
+    Image = ImageDraw = ImageFont = ImageFilter = None
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "art"
+SS = 2                                     # 슈퍼샘플 배율
+KR = os.environ.get("FONT_KR", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
+KB = os.environ.get("FONT_KB", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc")
+NUM = os.environ.get("FONT_NUM", "/tmp/ci/wv/fonts/Pretendard-ExtraBold.otf")
+RED = (214, 30, 38, 255)
+GOLD = (236, 182, 60, 255)
+GREEN = (60, 200, 110, 255)
+WHITE = (255, 255, 255, 255)
+CLEAR = (0, 0, 0, 0)
+
+
+def font(path, size):
+    return ImageFont.truetype(path, int(size * SS), index=1) if path.endswith("ttc") else ImageFont.truetype(path, int(size * SS))
+
+
+def pal(theme):
+    if theme == "white":
+        return dict(tile=(58, 61, 67, 240), edge=(150, 154, 162, 255), ink=(245, 245, 247, 255), sub=(200, 204, 210, 255),
+                    seg=(96, 100, 108, 255), btn=(40, 42, 47, 245))
+    return dict(tile=(28, 29, 32, 240), edge=(70, 72, 78, 255), ink=(240, 240, 242, 255), sub=(168, 172, 178, 255),
+                seg=(60, 62, 68, 255), btn=(42, 44, 49, 245))
+
+
+def canvas(w, h):
+    im = Image.new("RGBA", (w * SS, h * SS), CLEAR)
+    return im, ImageDraw.Draw(im)
+
+
+def down(im):
+    return im.resize((im.width // SS, im.height // SS), Image.LANCZOS)
+
+
+def backdrop(theme, w, h, stripes=True):
+    """테마 바탕: 화이트 = 실버 그라데이션, 블랙 = 카본 무늬. (1배 크기)"""
+    if theme == "white":
+        im = Image.new("RGB", (w, h)); px = im.load()
+        for y in range(h):
+            for x in range(w):
+                t = x / w; u = y / h; v = int(184 - 40 * u + 18 * (1 - abs(t - 0.45) * 2))
+                px[x, y] = (v, v + 2, v + 6)
+    else:
+        im = Image.new("RGB", (w, h), (12, 12, 14)); d = ImageDraw.Draw(im); s = 4
+        for y in range(0, h, s):
+            for x in range(0, w, s):
+                v = 20 if ((x // s) + (y // s)) % 2 else 15
+                d.rectangle((x, y, x + s - 1, y + s - 1), fill=(v, v, v + 2))
+        sh = Image.new("L", (w, h), 0); ImageDraw.Draw(sh).ellipse((w * 0.2, -h * 0.7, w * 0.9, h * 0.8), fill=60)
+        im = Image.composite(Image.new("RGB", (w, h), (52, 54, 58)), im, sh.filter(ImageFilter.GaussianBlur(120)))
+    if stripes:
+        d = ImageDraw.Draw(im)
+        d.polygon([(0, h - 150), (0, h - 112), (112, h), (74, h)], fill=RED[:3])
+        d.polygon([(0, h - 98), (0, h - 86), (86, h), (74, h)], fill=(240, 240, 242) if theme == "black" else (36, 36, 40))
+    return im.convert("RGBA")
+
+
+def chamfer(d, box, c, fill=None, outline=None, width=1):
+    x0, y0, x1, y1 = box
+    pts = [(x0 + c, y0), (x1, y0), (x1, y1 - c), (x1 - c, y1), (x0, y1), (x0, y0 + c)]
+    d.polygon(pts, fill=fill)
+    if outline: d.line(pts + [pts[0]], fill=outline, width=width, joint="curve")
+
+
+def tile(d, box, p, tab=True, c=16):
+    chamfer(d, box, c * SS, fill=p["tile"], outline=p["edge"], width=2 * SS)
+    if tab:
+        x, y = box[0], box[1]
+        d.polygon([(x + 18 * SS, y), (x + 70 * SS, y), (x + 64 * SS, y + 5 * SS), (x + 12 * SS, y + 5 * SS)], fill=RED)
+
+
+def gear(d, cx, cy, r):
+    pts = []
+    for k in range(16):
+        a = k * math.pi / 8; rr = r if k % 2 == 0 else r * 0.72
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    d.polygon(pts, fill=WHITE); d.ellipse((cx - r * .35, cy - r * .35, cx + r * .35, cy + r * .35), fill=(40, 42, 47, 255))
+
+
+def button_art(d, box, text, p, on=False, icon=None, size=24):
+    """화면 버튼 그림(1배 좌표 box). 글자는 굵은 흰색."""
+    x0, y0, x1, y1 = [v * SS for v in box]
+    chamfer(d, (x0, y0, x1, y1), 10 * SS, fill=(RED[:3] + (235,)) if on else p["btn"], outline=p["edge"], width=2 * SS)
+    f = font(KB, size); tw = d.textlength(text, font=f); iw = 30 * SS if icon else 0
+    tx = (x0 + x1) / 2 - (tw + iw) / 2
+    if icon == "gear": gear(d, tx + 11 * SS, (y0 + y1) / 2, 11 * SS)
+    d.text((tx + iw, (y0 + y1) / 2), text, font=f, fill=WHITE, anchor="lm")
+
+
+def png(im, colors=None):
+    b = io.BytesIO()
+    if colors:
+        im = im.quantize(colors=colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im.save(b, format="PNG", optimize=True)
+    return b.getvalue()
+
+
+def slanted_segments(d, x, y, w, h, n, lit, p, gap=3, colors=None):
+    sw = (w - (n - 1) * gap * SS) / n
+    for i in range(n):
+        xx = x + i * (sw + gap * SS)
+        col = (colors[i] if colors else RED) if i < lit else p["seg"]
+        d.polygon([(xx + 4 * SS, y), (xx + sw, y), (xx + sw - 4 * SS, y + h), (xx, y + h)], fill=col)
+
+
+# ----------------------------------------------------------------------------------------------- BoostDeck
+# 원작 번호: 바탕 56300(우리는 1172x420), 막대 55000+팔레트*32+단계(240x12), 세로 58000+팔레트*20+단계(40x250),
+# 원형 57001(빈판)+1+팔레트*13+단계(96x96), 경고줄 56999(1172x43), 투명 57000. 팔레트는 차 강조색 17개 → 모두 GP 빨강.
+B_ROW = 182
+B_TILE_H = 180
+PALETTES = 17
+
+
+def boost_tile_xy(i):
+    return (258 * (i // 2), B_ROW * (i % 2)) if i < 8 else (1032, 0)
+
+
+BOOST_BUTTONS = (  # (x0, x1, 글자, 아이콘) — 바탕 기준 좌표, 높이 372..416
+    (6, 246, "설정", "gear"), (264, 504, "게이지 구성", None), (522, 642, "막대", None), (648, 768, "원형", None))
+BOOST_BTN_Y = (372, 416)
+
+
+def boost_background(theme):
+    p = pal(theme); W, H = 1172, 420
+    base = backdrop(theme, W, H, stripes=False)
+    im, d = canvas(W, H)
+    for i in range(9):
+        x, y = boost_tile_xy(i)
+        if i < 8: tile(d, ((x + 6) * SS, (y + 4) * SS, (x + 246) * SS, (y + B_TILE_H) * SS), p)
+        else: tile(d, ((x + 4) * SS, 4 * SS, (x + 134) * SS, 362 * SS), p)
+    for x0, x1, t, ic in BOOST_BUTTONS:
+        button_art(d, (x0, BOOST_BTN_Y[0], x1, BOOST_BTN_Y[1]), t, p, icon=ic)
+    base.alpha_composite(down(im))
+    return base
+
+
+def boost_bar(step, steps, size, p, vertical=False):
+    w, h = size
+    im, d = canvas(w, h)
+    if vertical:
+        n = 14; gap = 3 * SS; sh = (h * SS - (n - 1) * gap) / n; lit = round(n * step / steps)
+        for k in range(n):
+            yy = h * SS - (k + 1) * sh - k * gap
+            d.polygon([(6 * SS, yy), (w * SS, yy), (w * SS - 6 * SS, yy + sh), (0, yy + sh)], fill=RED if k < lit else p["seg"])
+    else:
+        n = 12; lit = round(n * step / steps)
+        slanted_segments(d, 0, 0, min(w, 210) * SS, h * SS, n, lit, p, gap=3)   # 화면 칸은 210 — 그 안에만 그림
+    return down(im)
+
+
+def boost_dial(step, steps, p, empty=False):
+    S0 = 96; im, d = canvas(S0, S0); c = 48 * SS; r = 44 * SS
+    d.ellipse((c - r, c - r, c + r, c + r), fill=(22, 23, 27, 255))
+    n = 12; a0 = 135; span = 270; f = 0 if empty else step / steps
+    for i in range(n):
+        a = math.radians(a0 + span * (i + .5) / n); lit = (i + .5) / n <= f; w_ = math.radians(span / n * .36)
+        r1, r2 = r * .70, r * .90
+        pts = [(c + r1 * math.cos(a - w_), c + r1 * math.sin(a - w_)), (c + r2 * math.cos(a - w_ * 1.2), c + r2 * math.sin(a - w_ * 1.2)),
+               (c + r2 * math.cos(a + w_ * 1.2), c + r2 * math.sin(a + w_ * 1.2)), (c + r1 * math.cos(a + w_), c + r1 * math.sin(a + w_))]
+        d.polygon(pts, fill=RED if lit else p["seg"])
+    if not empty:
+        a = math.radians(a0 + span * f)
+        d.line((c, c, c + r * .78 * math.cos(a), c + r * .78 * math.sin(a)), fill=WHITE, width=3 * SS)
+        d.ellipse((c - 5 * SS, c - 5 * SS, c + 5 * SS, c + 5 * SS), fill=RED)
+    return down(im)
+
+
+def boost_images(theme):
+    p = pal(theme); out = {}
+    out[56300] = png(boost_background(theme).convert("RGB"))
+    bars = {s: png(boost_bar(s, 32, (240, 12), p), 4) for s in range(33)}
+    vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 4) for s in range(21)}
+    dials = {s: png(boost_dial(s, 12, p), 6) for s in range(13)}
+    for pal_i in range(PALETTES):
+        for s in range(1 if pal_i else 0, 33): out[55000 + pal_i * 32 + s] = bars[s]
+        for s in range(1 if pal_i else 0, 21): out[58000 + pal_i * 20 + s] = vbars[s]
+        for s in range(13): out[57001 + 1 + pal_i * 13 + s] = dials[s]
+    out[57001] = png(boost_dial(0, 12, p, empty=True), 40)
+    warn, d = canvas(1172, 43)
+    chamfer(d, (0, 0, 1172 * SS - 1, 43 * SS - 1), 10 * SS, fill=(150, 20, 26, 255), outline=RED, width=2 * SS)
+    out[56999] = png(down(warn))
+    out[57000] = png(Image.new("RGBA", (1, 1), CLEAR))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- ShiftDeck
+SH_SWEEP_STEPS = 128
+SH_SWEEP, SH_ALERT = 56400, 56400 + 129
+SH_LIGHT, SH_TARGET, SH_MARK = 55866, 57000, 57030
+SH_DIGIT, SH_DIGIT_WARN = 55890, 55902
+SH_OFF, SH_ON = 55914, 55915
+SH_SPEED_MPH, SH_RPM_LEGEND, SH_SCALE, SH_LOWER = 55916, 55917, 55918, 55919
+SH_SPEED_KMH = 56660
+SH_TARGETS = tuple(range(6000, 8001, 100))
+SH_PRESETS = (6000, 6200, 6400, 6500, 6700, 7000)
+SH_MAX = 7000.0
+SH_W = 1104
+# 화면 배치(우리 XML 과 같게): 불빛 y10, 숫자 y108, SHIFT y215, 막대 y262(80), 눈금 y342(40), 프리셋 줄 y386..430
+SH_MARK_Y, SH_MARK_H = 253, 177
+SH_PRESET_Y = 133          # 표시 이미지 안에서 프리셋 줄 위치(= 386-253)
+SH_PRESET_H = 44
+SH_PRESET_X0, SH_PRESET_W, SH_PRESET_GAP = 120, 136, 10   # 첫 버튼 x(패널 기준), 폭, 간격; 마지막은 '100 단위 ›'
+
+
+def shift_preset_boxes():
+    boxes = []
+    for k in range(len(SH_PRESETS)):
+        x = SH_PRESET_X0 + k * (SH_PRESET_W + SH_PRESET_GAP); boxes.append((x, x + SH_PRESET_W))
+    x = SH_PRESET_X0 + len(SH_PRESETS) * (SH_PRESET_W + SH_PRESET_GAP); boxes.append((x, SH_W - 2))
+    return boxes
+
+
+def shift_images(theme):
+    p = pal(theme); out = {}
+    ramp_w = (255, 255, 255, 255)
+    # 변속 막대(0~7,000, 56칸 비스듬)
+    for alert in (False, True):
+        for step in range(SH_SWEEP_STEPS + 1):
+            rpm = step * 8000 / SH_SWEEP_STEPS
+            im, d = canvas(SH_W, 80); n = 56; lit = n * min(1.0, rpm / SH_MAX)
+            x0, x1 = 20 * SS, (SH_W - 20) * SS; sw = (x1 - x0) / n
+            for i in range(n):
+                xx = x0 + i * sw; on = i + 1 <= lit + 1e-6
+                lo = i / n * SH_MAX
+                col = (RED if alert or lo >= 6000 else ramp_w) if on else p["seg"]
+                d.polygon([(xx + 6 * SS, 4 * SS), (xx + sw - 2 * SS, 4 * SS), (xx + sw - 8 * SS, 76 * SS), (xx, 76 * SS)], fill=col)
+            out[(SH_ALERT if alert else SH_SWEEP) + step] = png(down(im), 16)
+    # 시프트 라이트 12칸: 흰 6 → 노랑 3 → 빨강 3, 13 = 전부 빨강(변속!)
+    for step in range(14):
+        im, d = canvas(SH_W, 76); n = 12
+        for i in range(n):
+            x = (292 + i * 64 - 52) * SS; y = 14 * SS
+            col = WHITE if i < 6 else (255, 190, 40, 255) if i < 9 else RED
+            fill = RED if step == 13 else (col if i < step else p["seg"])
+            d.polygon([(x + 8 * SS, y), (x + 60 * SS, y), (x + 52 * SS, y + 26 * SS), (x, y + 26 * SS)], fill=fill)
+        out[SH_LIGHT + step] = png(down(im), 16)
+    # 변속 알림 큰 숫자(오른쪽 위) + 표시 이미지(막대 위 ▼ + 아래 프리셋 줄, 지금 값 빨강)
+    boxes = shift_preset_boxes()
+    for i, rpm in enumerate(SH_TARGETS):
+        im, d = canvas(153, 135)
+        d.text((150 * SS, 2 * SS), "변속 알림", font=font(KR, 22), fill=p["sub"] if theme == "black" else (226, 228, 232, 255), anchor="ra")
+        d.text((150 * SS, 36 * SS), f"{rpm}", font=font(NUM, 52), fill=RED, anchor="ra")
+        d.text((150 * SS, 104 * SS), "RPM", font=font(KR, 20), fill=p["sub"] if theme == "black" else (226, 228, 232, 255), anchor="ra")
+        out[SH_TARGET + i] = png(down(im))
+        im, d = canvas(SH_W, SH_MARK_H)
+        x = (20 + (SH_W - 40) * min(rpm, SH_MAX) / SH_MAX) * SS
+        d.polygon([(x - 8 * SS, 0), (x + 8 * SS, 0), (x, 10 * SS)], fill=RED)
+        for k, (bx0, bx1) in enumerate(boxes):
+            label = f"{SH_PRESETS[k]:,}" if k < len(SH_PRESETS) else "100 단위 ›"
+            on = k < len(SH_PRESETS) and SH_PRESETS[k] == rpm
+            button_art(d, (bx0, SH_PRESET_Y, bx1, SH_PRESET_Y + SH_PRESET_H), label, p, on=on, size=22)
+        d.text((4 * SS, (SH_PRESET_Y + SH_PRESET_H / 2) * SS), "변속 알림", font=font(KB, 20), fill=WHITE if theme == "black" else (36, 36, 40, 255), anchor="lm")
+        out[SH_MARK + i] = png(down(im), 64)
+    # 숫자(흰/빨강): 0-9, '-', ' '
+    for color, base in ((WHITE, SH_DIGIT), (RED, SH_DIGIT_WARN)):
+        for i, ch in enumerate("0123456789- "):
+            im, d = canvas(58, 92)
+            if ch != " ":
+                layer, ld = canvas(58, 92)
+                ld.text((29 * SS, 46 * SS), ch, font=font(NUM, 84), fill=color, anchor="mm")
+                layer = layer.transform(layer.size, Image.AFFINE, (1, 0.14, -0.14 * 46 * SS, 0, 1, 0), resample=Image.BICUBIC)
+                im.alpha_composite(layer)
+            out[base + i] = png(down(im))
+    for ident, on in ((SH_OFF, False), (SH_ON, True)):
+        im, d = canvas(350, 42)
+        if on:
+            chamfer(d, (3 * SS, 2 * SS, 346 * SS, 40 * SS), 10 * SS, fill=(150, 20, 26, 255), outline=RED, width=3 * SS)
+            d.text((175 * SS, 21 * SS), "변속!", font=font(KB, 28), fill=WHITE, anchor="mm")
+        out[ident] = png(down(im))
+    sub = p["sub"] if theme == "black" else (226, 228, 232, 255)
+    for ident, unit in ((SH_SPEED_MPH, "mph"), (SH_SPEED_KMH, "km/h")):
+        im, d = canvas(200, 179)
+        d.text((2 * SS, 2 * SS), "속도", font=font(KR, 22), fill=sub)
+        d.text((2 * SS, 122 * SS), unit, font=font(KR, 22), fill=sub)
+        out[ident] = png(down(im))
+    im, d = canvas(68, 35); d.text((2 * SS, 2 * SS), "RPM", font=font(KR, 22), fill=sub); out[SH_RPM_LEGEND] = png(down(im))
+    im, d = canvas(SH_W, 40)
+    for k in range(8):
+        x = (20 + (SH_W - 40) * k / 7) * SS; c = RED if k >= 6 else (WHITE if theme == "black" else (36, 36, 40, 255))
+        d.line((x, 2 * SS, x, 12 * SS), fill=c, width=2 * SS)
+        d.text((x, 14 * SS), str(k), font=font(KB, 20), fill=c, anchor="ma")
+    out[SH_SCALE] = png(down(im))
+    out[SH_LOWER] = png(Image.new("RGBA", (1, 1), CLEAR))
+    return out
+
+
+def shift_background(theme):
+    """패널 두 칸(위: 불빛·숫자, 아래: 막대·눈금) — 앱 바탕(우리 XML 에 추가, 번호 56661)."""
+    p = pal(theme); W, H = 1104, 420
+    base = backdrop(theme, W, H, stripes=False); im, d = canvas(W, H)
+    tile(d, (0, 0, (W - 1) * SS, 236 * SS), p, c=18)
+    tile(d, (0, 244 * SS, (W - 1) * SS, 376 * SS), p, c=18)
+    base.alpha_composite(down(im)); return base
+
+
+# ----------------------------------------------------------------------------------------------- LaunchDeck
+L_BG, L_BIG, L_GOLD, L_SMALL, L_STATUS, L_BAR, L_BAR_STEPS = 57800, 57810, 57830, 57850, 57870, 57880, 31
+L_W, L_H = 1104, 420
+L_MODES = (("0–60", "mph"), ("60–130", "mph"), ("0–100", "km/h"), ("100–200", "km/h"))
+L_MODE_BTNS = ((24, 194, 2), (202, 372, 3))       # (x0, x1, 모드 번호) 패널 기준, y 16..60
+L_STATUS_RECT = (400, 16, 680, 44)                 # 패널 기준 x, y, w, h
+L_CARDS = ("지금 속도", "기록 1", "기록 2", "기록 3")
+L_CARD_Y, L_CARD_W, L_CARD_H, L_CARD_GAP = 300, 258, 104, 12
+L_STATUSES = (("idle", "정차하면 준비됩니다", None), ("ready", "준비됨 — 출발하세요", GREEN), ("running", "측정 중", (255, 190, 40, 255)),
+              ("done", "완료", RED), ("best", "★ 신기록!", GOLD), ("aborted", "측정 취소", RED),
+              ("nodata", "속도 정보를 기다리는 중", None), ("waiting", "시작 속도 아래로 줄이세요", None))
+
+
+def l_card_x(i):
+    total = 4 * L_CARD_W + 3 * L_CARD_GAP
+    return (L_W - total) // 2 + i * (L_CARD_W + L_CARD_GAP)
+
+
+def launch_background(theme, mode):
+    p = pal(theme); base = backdrop(theme, L_W, L_H, stripes=False); im, d = canvas(L_W, L_H)
+    tile(d, (0, 0, (L_W - 1) * SS, (L_H - 1) * SS), p, c=20)
+    for x0, x1, m in L_MODE_BTNS:
+        button_art(d, (x0, 16, x1, 60), L_MODES[m][0], p, on=(m == mode))
+    d.text((382 * SS, 38 * SS), "km/h", font=font(KR, 18), fill=p["sub"], anchor="rm") if False else None
+    lim, unit = L_MODES[mode]
+    sub = p["sub"]
+    d.text((128 * SS, 120 * SS), lim, font=font(KB, 24), fill=sub, anchor="rm")
+    d.text((128 * SS, 156 * SS), unit, font=font(KB, 24), fill=RED, anchor="rm")
+    d.text((736 * SS, 214 * SS), "초", font=font(KB, 34), fill=sub, anchor="lm")
+    for i, t in enumerate(L_CARDS):
+        x = l_card_x(i)
+        chamfer(d, (x * SS, L_CARD_Y * SS, (x + L_CARD_W) * SS, (L_CARD_Y + L_CARD_H) * SS), 12 * SS, fill=p["btn"], outline=p["edge"], width=2 * SS)
+        d.text(((x + L_CARD_W / 2) * SS, (L_CARD_Y + 20) * SS), t, font=font(KB, 20), fill=sub, anchor="mm")
+    base.alpha_composite(down(im)); return base
+
+
+def launch_images(theme):
+    p = pal(theme); out = {}
+    for m in range(4): out[L_BG + m] = png(launch_background(theme, m).convert("RGB"))
+    def glyphs(w, h, size, color, glow=False):
+        res = []
+        for ch in "0123456789. ":
+            im, d = canvas(w, h)
+            if ch != " ":
+                layer, ld = canvas(w, h)
+                ld.text((w / 2 * SS, h / 2 * SS), ch, font=font(NUM, size), fill=color, anchor="mm")
+                layer = layer.transform(layer.size, Image.AFFINE, (1, 0.14, -0.14 * h / 2 * SS, 0, 1, 0), resample=Image.BICUBIC)
+                if glow: im.alpha_composite(layer.filter(ImageFilter.GaussianBlur(7 * SS)))
+                im.alpha_composite(layer)
+            res.append(png(down(im)))
+        return res
+    for base, g in ((L_BIG, glyphs(112, 168, 150, p["ink"])), (L_GOLD, glyphs(112, 168, 150, GOLD, True)),
+                    (L_SMALL, glyphs(34, 50, 42, p["ink"]))):
+        for k, data in enumerate(g): out[base + k] = data
+    x, y, w, h = L_STATUS_RECT
+    for k, (_, text, col) in enumerate(L_STATUSES):
+        im, d = canvas(w, h); col = col or p["sub"]
+        d.text((w / 2 * SS, h / 2 * SS), text, font=font(KB, 26), fill=col, anchor="mm")
+        out[L_STATUS + k] = png(down(im))
+    for step in range(L_BAR_STEPS + 1):
+        im, d = canvas(1008, 22); n = 40
+        slanted_segments(d, 0, 0, 1008 * SS, 22 * SS, n, round(n * step / L_BAR_STEPS), p, gap=4)
+        out[L_BAR + step] = png(down(im), 16)
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- EngineCodes
+E_BG = 56700
+E_W, E_H = 1120, 420          # 우리 바탕(x 40, y 10)
+E_BTNS = ((10, 300, "엔진 코드 읽기"), (316, 520, "다음 쪽"), (536, 770, "코드 지우기"))   # 바탕 기준, y 356..408
+
+
+def codes_background(theme):
+    p = pal(theme); base = backdrop(theme, E_W, E_H, stripes=False); im, d = canvas(E_W, E_H)
+    tile(d, (10 * SS, 6 * SS, 1100 * SS, 62 * SS), p, c=12)
+    for i in range(4):
+        y = 72 + i * 67
+        chamfer(d, (10 * SS, y * SS, 1100 * SS, (y + 58) * SS), 10 * SS, fill=p["btn"], outline=p["edge"], width=2 * SS)
+        d.polygon([(20 * SS, (y + 12) * SS), (26 * SS, (y + 12) * SS), (22 * SS, (y + 46) * SS), (16 * SS, (y + 46) * SS)], fill=RED)
+        d.line((344 * SS, (y + 12) * SS, 340 * SS, (y + 46) * SS), fill=p["edge"], width=2 * SS)
+    for x0, x1, t in E_BTNS:
+        button_art(d, (x0, 356, x1, 408), t, p)
+    base.alpha_composite(down(im)); return base
+
+
+def codes_images(theme):
+    return {E_BG: png(codes_background(theme).convert("RGB")), 56701: png(Image.new("RGBA", (1, 1), CLEAR))}
+
+
+APPS = {"BoostDeck": boost_images, "ShiftDeck": shift_images, "LaunchDeck": launch_images, "EngineCodes": codes_images}
+
+
+def main():
+    for theme in ("white", "black"):
+        d = OUT / theme; d.mkdir(parents=True, exist_ok=True)
+        for app, fn in APPS.items():
+            imgs = fn(theme)
+            if app == "ShiftDeck":
+                imgs[56661] = png(shift_background(theme).convert("RGB"))
+            if app == "LaunchDeck":
+                imgs[57912] = png(Image.new("RGBA", (1, 1), CLEAR))
+            z = d / (app + ".zip")
+            with ZipFile(z, "w", ZIP_DEFLATED) as zf:
+                for ident in sorted(imgs):
+                    info = ZipInfo(f"{ident}.png", date_time=(2026, 12, 19, 0, 0, 0))
+                    zf.writestr(info, imgs[ident], ZIP_DEFLATED)
+            print(theme, app, len(imgs), "images", z.stat().st_size // 1024, "kB")
+
+
+if __name__ == "__main__":
+    main()
