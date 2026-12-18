@@ -189,10 +189,8 @@ def boost_bar(step, steps, size, p, vertical=False):
             d.polygon([(x0, max(sl, top + sl)), (x1, max(0, top)), (x1, H), (x0, H)], fill=RED)
             d.polygon([(x0 + (x1 - x0) * .5, max(sl * .5, top + sl * .5)), (x1, max(0, top)), (x1, H), (x0 + (x1 - x0) * .5, H)],
                       fill=(236, 52, 58, 255))
-            if f < 1:
-                d.polygon([(x0, top + sl - 2 * SS), (x1, top - 2 * SS), (x1, top + 1 * SS), (x0, top + sl + 1 * SS)], fill=WHITE)
     else:
-        race_bar(d, 0, 0, min(w, 210) * SS, h * SS, f, p)   # 화면 칸은 210 — 그 안에만 그림
+        race_bar(d, 0, 0, min(w, 210) * SS, h * SS, f, p, edge=False)   # 화면 칸은 210 — 그 안에만 그림, 끝은 빨강→회색 그대로
     return down(im)
 
 
@@ -241,8 +239,8 @@ def name_image(text, w, h, size):
 def boost_images(theme):
     p = pal(theme); out = {}
     out[56300] = png(boost_background(theme).convert("RGB"))
-    bars = {s: png(boost_bar(s, 32, (240, 12), p), 4) for s in range(33)}
-    vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 4) for s in range(21)}
+    bars = {s: png(boost_bar(s, 32, (240, 12), p), 8) for s in range(33)}
+    vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 8) for s in range(21)}
     dials = {s: png(boost_dial(s, 12, p), 8) for s in range(13)}   # 8색 이상이어야 흰 바늘이 남음
     # 한글판 프로그램은 팔레트 0 만 씀(차 강조색 무시) → 한 벌만
     for s in range(33): out[55000 + s] = bars[s]
@@ -453,7 +451,7 @@ def launch_images(theme):
         out[L_STATUS + k] = png(down(im))
     for step in range(L_BAR_STEPS + 1):
         im, d = canvas(1008, 22)
-        race_bar(d, 0, 0, 1008 * SS, 22 * SS, step / L_BAR_STEPS, p, slant=14 * SS)
+        race_bar(d, 0, 0, 1008 * SS, 22 * SS, step / L_BAR_STEPS, p, slant=14 * SS, edge=False)
         out[L_BAR + step] = png(down(im), 16)
     return out
 
