@@ -246,6 +246,12 @@ def codes(xml_text):
     comps.remove(read)
     for k, (x0, x1, t) in enumerate(A.E_BTNS):
         _button(comps, 410 + k, acts[t], 97, 40 + x0, 10 + 356, x1 - x0, 52)
+    # 글자 칸을 GP 줄 안쪽에 맞춤: 상태 줄은 빨간 탭 오른쪽, 코드는 빨간 표시 오른쪽, 설명은 나눔선 오른쪽
+    _props(_by_id(comps, 320), x=70, y=18, w=1060, h=56)
+    for i in range(4):
+        y = 10 + 72 + i * 67
+        _props(_by_id(comps, 321 + i), x=40 + 36, y=y, w=290, h=58)
+        _props(_by_id(comps, 330 + i), x=40 + 356, y=y, w=740, h=58)
     confirm = _state(app, 102)
     c = confirm.find("components")
     ET.SubElement(c, "button", id="345", action="26", text="취소")
