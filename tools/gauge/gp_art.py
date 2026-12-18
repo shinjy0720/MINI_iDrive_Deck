@@ -159,34 +159,62 @@ def boost_background(theme):
     return base
 
 
+DARK_RED = (150, 16, 22, 255)
+
+
+def race_bar(d, x, y, w, h, frac, p, slant=None, edge=True):
+    """GP 막대: 칸 없이 한 줄. 양 끝 비스듬, 어두운 바탕 + 빨강 채움 + 끝에 흰 줄."""
+    sl = slant if slant is not None else h * 0.6
+    d.polygon([(x + sl, y), (x + w, y), (x + w - sl, y + h), (x, y + h)], fill=p["seg"])
+    fw = w * max(0.0, min(1.0, frac))
+    if fw > 1:
+        d.polygon([(x + sl, y), (x + max(sl, fw), y), (x + max(sl, fw) - sl, y + h), (x, y + h)], fill=RED)
+        d.polygon([(x + sl, y), (x + max(sl, fw), y), (x + max(sl, fw) - sl * .5, y + h * .5), (x + sl * .5, y + h * .5)],
+                  fill=(236, 52, 58, 255))   # 위쪽 반은 밝게 — 입체감
+        if edge and fw < w - 1:
+            ex = x + max(sl, fw)
+            d.polygon([(ex - 2 * SS, y), (ex + 1 * SS, y), (ex + 1 * SS - sl, y + h), (ex - 2 * SS - sl, y + h)], fill=WHITE)
+
+
 def boost_bar(step, steps, size, p, vertical=False):
     w, h = size
     im, d = canvas(w, h)
+    f = step / steps
     if vertical:
-        n = 14; gap = 3 * SS; sh = (h * SS - (n - 1) * gap) / n; lit = round(n * step / steps)
-        for k in range(n):
-            yy = h * SS - (k + 1) * sh - k * gap
-            d.polygon([(6 * SS, yy), (w * SS, yy), (w * SS - 6 * SS, yy + sh), (0, yy + sh)], fill=RED if k < lit else p["seg"])
+        # 세로: 아래→위, 위 끝 비스듬
+        W, H = w * SS, h * SS; sl = 10 * SS; x0, x1 = 4 * SS, W - 4 * SS
+        d.polygon([(x0, sl), (x1, 0), (x1, H), (x0, H)], fill=p["seg"])
+        top = H - H * f
+        if f > 0:
+            d.polygon([(x0, max(sl, top + sl)), (x1, max(0, top)), (x1, H), (x0, H)], fill=RED)
+            d.polygon([(x0 + (x1 - x0) * .5, max(sl * .5, top + sl * .5)), (x1, max(0, top)), (x1, H), (x0 + (x1 - x0) * .5, H)],
+                      fill=(236, 52, 58, 255))
+            if f < 1:
+                d.polygon([(x0, top + sl - 2 * SS), (x1, top - 2 * SS), (x1, top + 1 * SS), (x0, top + sl + 1 * SS)], fill=WHITE)
     else:
-        n = 12; lit = round(n * step / steps)
-        slanted_segments(d, 0, 0, min(w, 210) * SS, h * SS, n, lit, p, gap=3)   # 화면 칸은 210 — 그 안에만 그림
+        race_bar(d, 0, 0, min(w, 210) * SS, h * SS, f, p)   # 화면 칸은 210 — 그 안에만 그림
     return down(im)
 
 
 def boost_dial(step, steps, p, empty=False):
+    """GP 원형: 칸 없는 270° 링(어두운 바탕 + 빨강), 눈금 몇 개, 흰 바늘, 빨간 중심."""
     S0 = 96; im, d = canvas(S0, S0); c = 48 * SS; r = 44 * SS
     d.ellipse((c - r, c - r, c + r, c + r), fill=(22, 23, 27, 255))
-    n = 12; a0 = 135; span = 270; f = 0 if empty else step / steps
-    for i in range(n):
-        a = math.radians(a0 + span * (i + .5) / n); lit = (i + .5) / n <= f; w_ = math.radians(span / n * .36)
-        r1, r2 = r * .70, r * .90
-        pts = [(c + r1 * math.cos(a - w_), c + r1 * math.sin(a - w_)), (c + r2 * math.cos(a - w_ * 1.2), c + r2 * math.sin(a - w_ * 1.2)),
-               (c + r2 * math.cos(a + w_ * 1.2), c + r2 * math.sin(a + w_ * 1.2)), (c + r1 * math.cos(a + w_), c + r1 * math.sin(a + w_))]
-        d.polygon(pts, fill=RED if lit else p["seg"])
+    a0, span = 135, 270
+    f = 0 if empty else step / steps
+    rr = r * .80; wid = int(r * .17)
+    box = (c - rr, c - rr, c + rr, c + rr)
+    d.arc(box, a0, a0 + span, fill=p["seg"], width=wid)
+    if f > 0:
+        d.arc(box, a0, a0 + span * f, fill=RED, width=wid)
+    for k in range(7):   # 눈금(링 바깥쪽)
+        ang = math.radians(a0 + span * k / 6)
+        d.line((c + r * .93 * math.cos(ang), c + r * .93 * math.sin(ang), c + r * .99 * math.cos(ang), c + r * .99 * math.sin(ang)),
+               fill=(150, 154, 162, 255), width=2 * SS)
     if not empty:
-        a = math.radians(a0 + span * f)
-        d.line((c, c, c + r * .78 * math.cos(a), c + r * .78 * math.sin(a)), fill=WHITE, width=3 * SS)
-        d.ellipse((c - 5 * SS, c - 5 * SS, c + 5 * SS, c + 5 * SS), fill=RED)
+        ang = math.radians(a0 + span * f)
+        d.line((c, c, c + r * .80 * math.cos(ang), c + r * .80 * math.sin(ang)), fill=WHITE, width=3 * SS)
+        d.ellipse((c - 6 * SS, c - 6 * SS, c + 6 * SS, c + 6 * SS), fill=RED)
     return down(im)
 
 
@@ -262,17 +290,26 @@ def shift_preset_boxes():
 def shift_images(theme):
     p = pal(theme); out = {}
     ramp_w = (255, 255, 255, 255)
-    # 변속 막대(0~7,000, 56칸 비스듬)
+    # 변속 막대 — BMW M 계기판 느낌: 칸 없는 얇은 가로 회전계, 6,000~7,000 은 바탕부터 붉은 구역,
+    # 채움은 흰색(6,000 넘으면 빨강), 끝에 주황 줄. 알림을 넘으면 전부 빨강
+    M_LB, M_DB, M_RD = (129, 196, 255, 255), (22, 88, 142, 255), (231, 34, 46, 255)
     for alert in (False, True):
         for step in range(SH_SWEEP_STEPS + 1):
             rpm = step * 8000 / SH_SWEEP_STEPS
-            im, d = canvas(SH_W, 80); n = 56; lit = n * min(1.0, rpm / SH_MAX)
-            x0, x1 = 20 * SS, (SH_W - 20) * SS; sw = (x1 - x0) / n
-            for i in range(n):
-                xx = x0 + i * sw; on = i + 1 <= lit + 1e-6
-                lo = i / n * SH_MAX
-                col = (RED if alert or lo >= 6000 else ramp_w) if on else p["seg"]
-                d.polygon([(xx + 6 * SS, 4 * SS), (xx + sw - 2 * SS, 4 * SS), (xx + sw - 8 * SS, 76 * SS), (xx, 76 * SS)], fill=col)
+            im, d = canvas(SH_W, 80)
+            x0, x1, y0, y1 = 20 * SS, (SH_W - 20) * SS, 40 * SS, 72 * SS; W = x1 - x0
+            red_from = x0 + W * 6000 / SH_MAX
+            d.rectangle((x0, y0, x1, y1), fill=p["seg"])
+            d.rectangle((red_from, y0, x1, y1), fill=(96, 26, 32, 255))          # 붉은 구역(바탕)
+            fw = W * min(1.0, rpm / SH_MAX)
+            if fw > 1:
+                ex = x0 + fw
+                d.rectangle((x0, y0, ex, y1), fill=RED if alert else (238, 240, 244, 255))
+                d.rectangle((x0, y0, ex, y0 + (y1 - y0) * .35), fill=RED if alert else WHITE)   # 위쪽 밝은 띠
+                if not alert and ex > red_from:
+                    d.rectangle((red_from, y0, ex, y1), fill=RED)
+                if fw < W - 1:
+                    d.rectangle((ex - 2 * SS, y0 - 6 * SS, ex + 2 * SS, y1), fill=(255, 140, 30, 255))
             out[(SH_ALERT if alert else SH_SWEEP) + step] = png(down(im), 16)
     # 시프트 라이트 12칸: 흰 6 → 노랑 3 → 빨강 3, 13 = 전부 빨강(변속!)
     for step in range(14):
@@ -324,10 +361,14 @@ def shift_images(theme):
         out[ident] = png(down(im))
     im, d = canvas(68, 35); d.text((2 * SS, 2 * SS), "RPM", font=font(KR, 22), fill=sub); out[SH_RPM_LEGEND] = png(down(im))
     im, d = canvas(SH_W, 40)
-    for k in range(8):
-        x = (20 + (SH_W - 40) * k / 7) * SS; c = RED if k >= 6 else (WHITE if theme == "black" else (36, 36, 40, 255))
-        d.line((x, 2 * SS, x, 12 * SS), fill=c, width=2 * SS)
-        d.text((x, 14 * SS), str(k), font=font(KB, 20), fill=c, anchor="ma")
+    ink = WHITE if theme == "black" else (236, 238, 242, 255)
+    for k in range(15):
+        x = (20 + (SH_W - 40) * k / 14) * SS; major = k % 2 == 0; rpm = k * 500
+        c = RED if rpm >= 6000 else ink
+        d.rectangle((x - (1.5 if major else 1) * SS, 0, x + (1.5 if major else 1) * SS, (12 if major else 6) * SS), fill=c)
+        if major:
+            d.text((x, 13 * SS), str(k // 2), font=font(NUM, 22), fill=c, anchor="ma")
+    d.text(((SH_W - 24) * SS, 16 * SS), "x1000 rpm", font=font(KR, 14), fill=(200, 204, 210, 255) if theme == "black" else (230, 232, 236, 255), anchor="ra") if False else None
     out[SH_SCALE] = png(down(im))
     out[SH_LOWER] = png(Image.new("RGBA", (1, 1), CLEAR))
     return out
@@ -338,7 +379,11 @@ def shift_background(theme):
     p = pal(theme); W, H = 1104, 420
     base = backdrop(theme, W, H, stripes=False); im, d = canvas(W, H)
     tile(d, (0, 0, (W - 1) * SS, 236 * SS), p, c=18)
-    tile(d, (0, 244 * SS, (W - 1) * SS, 376 * SS), p, c=18)
+    tile(d, (0, 244 * SS, (W - 1) * SS, 376 * SS), p, c=18, tab=False)
+    # 아래 칸: BMW M 세 줄(하늘·파랑·빨강) 비스듬 띠
+    for k, col in enumerate(((129, 196, 255, 255), (22, 88, 142, 255), (231, 34, 46, 255))):
+        x = (22 + k * 26) * SS
+        d.polygon([(x + 8 * SS, 244 * SS), (x + 30 * SS, 244 * SS), (x + 24 * SS, 254 * SS), (x + 2 * SS, 254 * SS)], fill=col)
     base.alpha_composite(down(im)); return base
 
 
@@ -407,8 +452,8 @@ def launch_images(theme):
         d.text((w / 2 * SS, h / 2 * SS), text, font=font(KB, 26), fill=col, anchor="mm")
         out[L_STATUS + k] = png(down(im))
     for step in range(L_BAR_STEPS + 1):
-        im, d = canvas(1008, 22); n = 40
-        slanted_segments(d, 0, 0, 1008 * SS, 22 * SS, n, round(n * step / L_BAR_STEPS), p, gap=4)
+        im, d = canvas(1008, 22)
+        race_bar(d, 0, 0, 1008 * SS, 22 * SS, step / L_BAR_STEPS, p, slant=14 * SS)
         out[L_BAR + step] = png(down(im), 16)
     return out
 
