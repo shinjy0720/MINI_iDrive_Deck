@@ -338,6 +338,6 @@ static const struct DmeDescription kDmeDescriptionsKo[] = {
 inline const char* dme_code_description_ko(unsigned code) {
     for (unsigned i=0;i<sizeof kDmeDescriptionsKo/sizeof kDmeDescriptionsKo[0];++i)
         if (kDmeDescriptionsKo[i].code==code) return kDmeDescriptionsKo[i].text;
-    return "설명 없음 (MINI 코드일 수 있음)";
+    return dme_code_description(code);   // 한글이 없으면 원문(영어) 그대로
 }
 #endif
