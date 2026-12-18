@@ -38,3 +38,5 @@ void __cxa_pure_virtual(void) { abort(); }
 __attribute__((visibility("hidden"))) void *__dso_handle = &__dso_handle;
 double __aeabi_ul2d(u64 x) { return (double)(u32)(x >> 32) * 4294967296.0 + (double)(u32)x; }
 double __aeabi_l2d(s64 x) { return x < 0 ? -__aeabi_ul2d(-(u64)x) : __aeabi_ul2d((u64)x); }
+/* 패키지 점검(tools/gauge/check.py)이 한글판 프로그램인지 알아보는 표시 */
+const char mini_idrive_deck_build[] __attribute__((used)) = "MINI_iDrive_Deck native build";

@@ -11,7 +11,7 @@ make_boostdeck_extended.py, shift_art.py, launch_art.py)에 맞춰 우리 그림
   python3 tools/gauge/gp_art.py
 필요: Pillow, Noto Sans CJK(한글), Pretendard ExtraBold(숫자, OFL) — 경로는 아래 FONT_* 환경변수로 바꿀 수 있음.
 """
-import io, math, os, sys
+import io, math, os, re
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 try:                                       # build.py(CI)는 번호·배치 상수만 쓰므로 Pillow 없이도 읽히게
@@ -24,7 +24,8 @@ OUT = HERE / "art"
 SS = 2                                     # 슈퍼샘플 배율
 KR = os.environ.get("FONT_KR", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
 KB = os.environ.get("FONT_KB", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc")
-NUM = os.environ.get("FONT_NUM", "/tmp/ci/wv/fonts/Pretendard-ExtraBold.otf")
+FONTS = os.environ.get("FONT_DIR", "/tmp/ci/wv/fonts")       # Pretendard(OFL) 폴더
+NUM = os.environ.get("FONT_NUM", FONTS + "/Pretendard-ExtraBold.otf")
 RED = (214, 30, 38, 255)
 GOLD = (236, 182, 60, 255)
 GREEN = (60, 200, 110, 255)
@@ -120,20 +121,11 @@ def png(im, colors=None):
     return b.getvalue()
 
 
-def slanted_segments(d, x, y, w, h, n, lit, p, gap=3, colors=None):
-    sw = (w - (n - 1) * gap * SS) / n
-    for i in range(n):
-        xx = x + i * (sw + gap * SS)
-        col = (colors[i] if colors else RED) if i < lit else p["seg"]
-        d.polygon([(xx + 4 * SS, y), (xx + sw, y), (xx + sw - 4 * SS, y + h), (xx, y + h)], fill=col)
-
-
 # ----------------------------------------------------------------------------------------------- BoostDeck
 # 원작 번호: 바탕 56300(우리는 1172x420), 막대 55000+팔레트*32+단계(240x12), 세로 58000+팔레트*20+단계(40x250),
 # 원형 57001(빈판)+1+팔레트*13+단계(96x96), 경고줄 56999(1172x43), 투명 57000. 팔레트는 차 강조색 17개 → 모두 GP 빨강.
 B_ROW = 182
 B_TILE_H = 180
-PALETTES = 17
 
 
 def boost_tile_xy(i):
@@ -157,9 +149,6 @@ def boost_background(theme):
         button_art(d, (x0, BOOST_BTN_Y[0], x1, BOOST_BTN_Y[1]), t, p, icon=ic)
     base.alpha_composite(down(im))
     return base
-
-
-DARK_RED = (150, 16, 22, 255)
 
 
 def race_bar(d, x, y, w, h, frac, p, slant=None, edge=True):
@@ -221,15 +210,14 @@ def boost_dial(step, steps, p, empty=False):
     return down(im)
 
 
-KO_NAMES = (("터보 부스트", "부스트"), ("공기 연료 비율", "공연비"), ("점화시기", "점화"), ("흡기 온도", "흡기"),
-            ("변속기 온도", "변속기"), ("레일 압력", "레일"), ("유압", "유압"), ("냉각수 온도", "냉각수"),
-            ("에탄올", "에탄올"), ("엔진 오일 온도", "오일"), ("배터리 전압", "전압"), ("엔진 RPM", "RPM"),
-            ("속도", "속도"), ("엔진 사용률", "사용률"), ("매니폴드 압력", "MAP"), ("공기량", "공기량"),
-            ("스로틀", "스로틀"), ("대기압", "대기압"), ("외기 온도", "외기"), ("연료 소모율", "연료"),
-            ("연료량", "연료량"), ("가속 페달", "페달"), ("점화 진각", "진각"), ("엔진 사용률 (절대)", "절대"),
-            ("단기 연료 보정", "단기"), ("장기 연료 보정", "장기"), ("단기 연료 보정 2", "단기2"), ("장기 연료 보정 2", "장기2"),
-            ("목표 람다", "람다"), ("촉매 온도", "촉매"), ("목표 스로틀", "목표"), ("인터쿨러 냉각수", "IC"))
-NAME_FONT = os.environ.get("FONT_NAME", "/tmp/ci/wv/fonts/Pretendard-Bold.otf")
+def _ko_names():
+    """칸 이름 표 — 프로그램(native/src/common/ko_names.h)과 같은 것을 읽음(둘이 어긋나지 않게)."""
+    h = (HERE.parent.parent / "native" / "src" / "common" / "ko_names.h").read_text(encoding="utf-8")
+    return tuple(re.findall(r'\{"([^"]*)", "([^"]*)"\}', h))
+
+
+KO_NAMES = _ko_names()
+NAME_FONT = os.environ.get("FONT_NAME", FONTS + "/Pretendard-Bold.otf")
 
 
 def name_image(text, w, h, size):
@@ -271,6 +259,7 @@ SH_DIGIT, SH_DIGIT_WARN = 55890, 55902
 SH_OFF, SH_ON = 55914, 55915
 SH_SPEED_MPH, SH_RPM_LEGEND, SH_SCALE, SH_LOWER = 55916, 55917, 55918, 55919
 SH_SPEED_KMH = 56660
+SH_BG = 56661              # 우리가 더한 바탕(원작에는 없음)
 SH_TARGETS = tuple(range(6000, 8001, 100))
 SH_PRESETS = (6000, 6200, 6400, 6500, 6700, 7000)
 SH_MAX = 7000.0
@@ -371,9 +360,9 @@ def shift_images(theme):
         d.rectangle((x - (1.5 if major else 1) * SS, 0, x + (1.5 if major else 1) * SS, (12 if major else 6) * SS), fill=c)
         if major:
             d.text((x, 13 * SS), str(k // 2), font=font(NUM, 22), fill=c, anchor="ma")
-    d.text(((SH_W - 24) * SS, 16 * SS), "x1000 rpm", font=font(KR, 14), fill=(200, 204, 210, 255) if theme == "black" else (230, 232, 236, 255), anchor="ra") if False else None
     out[SH_SCALE] = png(down(im))
     out[SH_LOWER] = png(Image.new("RGBA", (1, 1), CLEAR))
+    out[SH_BG] = png(shift_background(theme).convert("RGB"))
     return out
 
 
@@ -394,7 +383,8 @@ L_MODE_BTNS = ((24, 194, 2), (202, 372, 3))       # (x0, x1, 모드 번호) 패�
 L_STATUS_RECT = (380, 16, 420, 44)                 # 패널 기준 x, y, w, h
 L_RESET_BTN = (816, 1080)                          # 기록 초기화 버튼(패널 기준 x0, x1, y 16..60)
 L_BEST = (850, 130)                                # 최고 기록 숫자(작은 금색 5칸) 패널 기준 x, y
-L_GOLD_SMALL = 57913
+L_CLEAR = 57912                                     # 투명(화면 버튼 위)
+L_GOLD_SMALL = 57913                                # 최고 기록용 작은 금색 숫자 12개
 L_CARDS = ("지금 속도", "기록 1", "기록 2", "기록 3")
 L_CARD_Y, L_CARD_W, L_CARD_H, L_CARD_GAP = 300, 258, 104, 12
 L_STATUSES = (("idle", "정차하면 준비됩니다", None), ("ready", "준비됨 — 출발하세요", GREEN), ("running", "측정 중", (255, 190, 40, 255)),
@@ -414,7 +404,6 @@ def launch_background(theme, mode):
         button_art(d, (x0, 16, x1, 60), L_MODES[m][0], p, on=(m == mode))
     button_art(d, (L_RESET_BTN[0], 16, L_RESET_BTN[1], 60), "기록 초기화", p, icon="reset")
     d.text(((L_BEST[0] + 85) * SS, (L_BEST[1] - 16) * SS), "최고 기록", font=font(KB, 22), fill=p["sub"], anchor="mm")
-    d.text((382 * SS, 38 * SS), "km/h", font=font(KR, 18), fill=p["sub"], anchor="rm") if False else None
     lim, unit = L_MODES[mode]
     sub = p["sub"]
     d.text((128 * SS, 120 * SS), lim, font=font(KB, 24), fill=sub, anchor="rm")
@@ -454,6 +443,7 @@ def launch_images(theme):
         im, d = canvas(1008, 22)
         race_bar(d, 0, 0, 1008 * SS, 22 * SS, step / L_BAR_STEPS, p, slant=14 * SS, edge=False)
         out[L_BAR + step] = png(down(im), 16)
+    out[L_CLEAR] = png(Image.new("RGBA", (1, 1), CLEAR))
     return out
 
 
@@ -488,10 +478,6 @@ def main():
         d = OUT / theme; d.mkdir(parents=True, exist_ok=True)
         for app, fn in APPS.items():
             imgs = fn(theme)
-            if app == "ShiftDeck":
-                imgs[56661] = png(shift_background(theme).convert("RGB"))
-            if app == "LaunchDeck":
-                imgs[57912] = png(Image.new("RGBA", (1, 1), CLEAR))
             z = d / (app + ".zip")
             with ZipFile(z, "w", ZIP_DEFLATED) as zf:
                 for ident in sorted(imgs):

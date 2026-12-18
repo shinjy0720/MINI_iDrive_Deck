@@ -63,6 +63,7 @@ jobs:
       - name: Build gauge packages
         run: |
           python3 tools/gauge/build.py --src up/tree --out dist
+          python3 tools/gauge/check.py dist/MINI-iDrive-Gauges-KO.zip dist/MINI-iDrive-Gauges-KO-Black.zip
           echo "== dist ==" ; ls -l dist
 
       - name: Publish gauge release

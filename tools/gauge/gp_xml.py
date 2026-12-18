@@ -84,8 +84,7 @@ def _remove(parent, pred):
 
 def _dump(root):
     ET.indent(root, space="  ")
-    return ET.tostring(root, encoding="unicode", xml_declaration=False).join(
-        ["<?xml version='1.0' encoding='utf-8'?>\n", "\n"])
+    return "<?xml version='1.0' encoding='utf-8'?>\n" + ET.tostring(root, encoding="unicode") + "\n"
 
 
 # ------------------------------------------------------------------------------------------- BoostDeck
@@ -163,11 +162,10 @@ def shift(xml_text):
     keep = [m for m in models if m.get("id") in ("65300", "64801", "64803")]
     models.clear()
     ET.SubElement(models, "raDataModel", id="53", modelType="Richtext")
-    ET.SubElement(models, "raDataModel", id="58", modelType="Richtext")
     init = {54: A.SH_SWEEP, 55: A.SH_LIGHT, 56: A.SH_TARGET + 5, 57: A.SH_OFF, 60: A.SH_DIGIT + 11, 61: A.SH_DIGIT + 11,
             62: A.SH_DIGIT + 11, 63: A.SH_DIGIT + 0, 64: A.SH_SPEED_KMH, 65: A.SH_RPM_LEGEND, 66: A.SH_SCALE,
             67: A.SH_LOWER, 68: A.SH_MARK + 5, 70: A.SH_DIGIT + 11, 71: A.SH_DIGIT + 11, 72: A.SH_DIGIT + 0,
-            73: 56661, 74: A.SH_LOWER}
+            73: A.SH_BG}
     for mid, img in init.items():
         ET.SubElement(models, "imageIdModel", id=str(mid), imageId=str(img))
     for m in keep:
@@ -216,7 +214,6 @@ def shift(xml_text):
         ET.SubElement(c, "button", id=str(301 + i), action=str(400 + i), text=f"{rpm:,} RPM")
     spd = ET.SubElement(states, "hmiState", id="102", parentId="100", text="속도 단위")
     c = ET.SubElement(spd, "components")
-    ET.SubElement(c, "label", id="340", model="58")
     ET.SubElement(c, "button", id="341", action="47", text="km/h")
     ET.SubElement(c, "button", id="342", action="46", text="mph")
     for s in preview:
@@ -234,7 +231,7 @@ def launch(xml_text):
     comps = main.find("components")
     sx, sy, sw, sh = A.L_STATUS_RECT
     _props(_by_id(comps, 201), x=52 + sx, y=10 + sy, w=sw, h=sh)
-    _new_image_model(app, 90, 57912)
+    _new_image_model(app, 90, A.L_CLEAR)
     for k, (x0, x1, mode) in enumerate(A.L_MODE_BTNS):
         _button(comps, 240 + k, 41 + mode, 90, 52 + x0, 10 + 16, x1 - x0, 44)
     # 최고 기록(작은 금색 숫자 5칸, 한글판 프로그램이 모델 110~114 를 채움)

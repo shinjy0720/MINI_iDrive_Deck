@@ -28,6 +28,8 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gp_xml  # noqa: E402
+
+NATIVE_OUT = HERE.parent.parent / "native" / "out"
 LICENSE_FALLBACK = """MIT License
 
 Copyright (c) 2026 ID6 Apps contributors (inotbarnacle/ID6_apps_prerelease)
@@ -53,13 +55,12 @@ SOFTWARE.
 
 
 def find_apps(src: Path):
-    """src 안에서 <App>/<App>.manifest 를 가진 폴더들을 {이름: Path} 로."""
+    """src 안에서 <App>/<App>.manifest 를 가진 폴더들을 {이름: Path} 로. 같은 이름이 여럿이면 가장 얕은(그다음 이름순) 것."""
+    found = sorted((len(Path(r).relative_to(src).parts), r) for r, _, files in os.walk(src)
+                   if (Path(r).name + ".manifest") in files)
     apps = {}
-    for root, _, files in os.walk(src):
-        rp = Path(root)
-        name = rp.name
-        if (name + ".manifest") in files and name not in apps:
-            apps[name] = rp
+    for _, r in found:
+        apps.setdefault(Path(r).name, Path(r))
     return dict(sorted(apps.items()))
 
 
@@ -83,10 +84,11 @@ def copy_app(appdir: Path, dest_app: Path, mapping=None, theme=None):
         imgs = dest_app / (name + "_ALL_Images.zip")
         if art.is_file() and imgs.is_file():
             merge_images(imgs, art, name)
-        # 한글판 프로그램(native/build.sh 로 만든 것)이 있으면 원작 .so 대신 넣음
-        so = HERE.parent.parent / "native" / "out" / ("lib" + name + ".so")
-        if so.is_file():
-            shutil.copyfile(so, dest_app / ("lib" + name + ".so"))
+        # 한글판 화면(XML)은 한글판 프로그램(native/build.sh)과 짝 — 원작 .so 로 나가면 칸 이름·기록 초기화가 안 되므로 없으면 멈춤
+        so = NATIVE_OUT / ("lib" + name + ".so")
+        if not so.is_file():
+            raise SystemExit("한글판 프로그램이 없습니다: %s (먼저 bash native/build.sh)" % so)
+        shutil.copyfile(so, dest_app / ("lib" + name + ".so"))
 
 
 # 한글판 프로그램이 안 쓰는 원작 그림(차 강조색 팔레트 1~16 — 막대·세로·원형)은 빼서 이미지 묶음을 가볍게

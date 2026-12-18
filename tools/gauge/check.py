@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+만든 한글판 패키지(zip) 점검 — CI 에서 릴리스 전에 돌림. 표준 라이브러리만.
+
+  python3 tools/gauge/check.py dist/MINI-iDrive-Gauges-KO.zip dist/MINI-iDrive-Gauges-KO-Black.zip
+
+- 화면 XML 의 모든 action / model / imageModel / previewModel / textModel 이 정의돼 있는지
+- imageIdModel 이 가리키는 그림이 이미지 묶음에 있는지
+- 한 화면(state) 안에서 부품 번호가 겹치지 않는지
+- 이미지 묶음 크기(실시간 게이지는 원작이 지킨 850 kB 아래)
+- 한글판 프로그램(.so)이 들어 있는지(한글 입구 문자열로 확인), _defaults 4개
+"""
+import collections
+import io
+import sys
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+APPS = ("BoostDeck", "ShiftDeck", "LaunchDeck", "EngineCodes")
+LIMIT = {"BoostDeck": 850_000}
+DEFAULTS = ("BoostDeck.prefs", "BoostDeck.signals", "ShiftDeck.v2.prefs", "LaunchDeck.prefs")
+
+
+def check_app(z, app):
+    bad = []
+    root = ET.fromstring(z.read(f"{app}/{app}.xml"))
+    a = root.find("pluginApp")
+    acts = {e.get("id") for e in a.find("actions").iter() if e.get("id")}
+    models = {m.get("id"): m for m in a.find("models")}
+    images_zip = z.read(f"{app}/{app}_ALL_Images.zip")
+    with ZipFile(io.BytesIO(images_zip)) as iz:
+        imgs = {n[:-4] for n in iz.namelist()}
+    for e in a.iter():
+        if e.get("action") and e.get("action") not in acts:
+            bad.append(f"{e.tag} {e.get('id')}: 없는 동작 {e.get('action')}")
+        for k in ("model", "imageModel", "previewModel", "textModel"):
+            if e.get(k) and e.get(k) not in models:
+                bad.append(f"{e.tag} {e.get('id')}: 없는 모델 {k}={e.get(k)}")
+    for m in models.values():
+        if m.tag == "imageIdModel" and m.get("imageId") not in imgs:
+            bad.append(f"모델 {m.get('id')}: 그림 {m.get('imageId')} 없음")
+    for st in a.iter("hmiState"):
+        ids = [e.get("id") for e in st.iter() if e is not st and e.tag != "property" and e.get("id")]
+        dup = [k for k, v in collections.Counter(ids).items() if v > 1]
+        if dup:
+            bad.append(f"화면 {st.get('id')}: 부품 번호 겹침 {dup}")
+    if len(images_zip) > LIMIT.get(app, 2_000_000):
+        bad.append(f"이미지 묶음 {len(images_zip)} 바이트 — 한도 {LIMIT.get(app, 2_000_000)}")
+    if b"MINI_iDrive_Deck native build" not in z.read(f"{app}/lib{app}.so"):
+        bad.append(f"lib{app}.so 가 한글판 프로그램이 아님")
+    return bad
+
+
+def main(paths):
+    failed = False
+    for p in paths:
+        with ZipFile(p) as z:
+            names = set(z.namelist())
+            problems = [f"_defaults/{d} 없음" for d in DEFAULTS if f"_defaults/{d}" not in names]
+            for app in APPS:
+                problems += [f"{app}: {m}" for m in check_app(z, app)]
+        print(("문제 %d개" % len(problems)) if problems else "OK", p)
+        for m in problems:
+            print("  -", m)
+        failed |= bool(problems)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
