@@ -211,7 +211,12 @@ def boost_dial(step, steps, p, empty=False):
                fill=(150, 154, 162, 255), width=2 * SS)
     if not empty:
         ang = math.radians(a0 + span * f)
-        d.line((c, c, c + r * .80 * math.cos(ang), c + r * .80 * math.sin(ang)), fill=WHITE, width=3 * SS)
+        # 바늘: 순백, 두껍게(뿌리 쪽이 굵은 쐐기) — 색 줄이기 뒤에도 회색으로 안 섞이게
+        tip = (c + r * .82 * math.cos(ang), c + r * .82 * math.sin(ang))
+        side = math.radians(90)
+        d.polygon([tip, (c + 3.2 * SS * math.cos(ang + side), c + 3.2 * SS * math.sin(ang + side)),
+                   (c - 6 * SS * math.cos(ang), c - 6 * SS * math.sin(ang)),
+                   (c + 3.2 * SS * math.cos(ang - side), c + 3.2 * SS * math.sin(ang - side))], fill=WHITE)
         d.ellipse((c - 6 * SS, c - 6 * SS, c + 6 * SS, c + 6 * SS), fill=RED)
     return down(im)
 
@@ -241,7 +246,7 @@ def boost_images(theme):
     out[56300] = png(boost_background(theme).convert("RGB"))
     bars = {s: png(boost_bar(s, 32, (240, 12), p), 8) for s in range(33)}
     vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 8) for s in range(21)}
-    dials = {s: png(boost_dial(s, 12, p), 8) for s in range(13)}   # 8색 이상이어야 흰 바늘이 남음
+    dials = {s: png(boost_dial(s, 12, p), 16) for s in range(13)}   # 8색 이상이어야 흰 바늘이 남음
     # 한글판 프로그램은 팔레트 0 만 씀(차 강조색 무시) → 한 벌만
     for s in range(33): out[55000 + s] = bars[s]
     for s in range(21): out[58000 + s] = vbars[s]
@@ -288,27 +293,27 @@ def shift_preset_boxes():
 def shift_images(theme):
     p = pal(theme); out = {}
     ramp_w = (255, 255, 255, 255)
-    # 변속 막대 — BMW M 계기판 느낌: 칸 없는 얇은 가로 회전계, 6,000~7,000 은 바탕부터 붉은 구역,
-    # 채움은 흰색(6,000 넘으면 빨강), 끝에 주황 줄. 알림을 넘으면 전부 빨강
-    M_LB, M_DB, M_RD = (129, 196, 255, 255), (22, 88, 142, 255), (231, 34, 46, 255)
+    # 변속 막대 — 우리 HUD Wide View 회전계(tachoRow)와 같은 M 색: 21칸 비스듬, ~3,000 하늘 / ~5,000 파랑 /
+    # ~6,000 주황 / 그 위 빨강, 꺼진 칸은 같은 색의 어두운 판. 변속 알림을 넘으면 켜진 칸이 전부 흰색(HUD 와 같음)
+    def mcol(top):
+        if top <= 3000: return (94, 200, 240, 255), (23, 54, 68, 255)
+        if top <= 5000: return (47, 111, 214, 255), (19, 37, 74, 255)
+        if top <= 6000: return (242, 106, 46, 255), (74, 34, 20, 255)
+        return (235, 35, 35, 255), (74, 18, 18, 255)
+    N = 21
     for alert in (False, True):
         for step in range(SH_SWEEP_STEPS + 1):
             rpm = step * 8000 / SH_SWEEP_STEPS
-            im, d = canvas(SH_W, 80)
-            x0, x1, y0, y1 = 20 * SS, (SH_W - 20) * SS, 40 * SS, 72 * SS; W = x1 - x0
-            red_from = x0 + W * 6000 / SH_MAX
-            d.rectangle((x0, y0, x1, y1), fill=p["seg"])
-            d.rectangle((red_from, y0, x1, y1), fill=(96, 26, 32, 255))          # 붉은 구역(바탕)
-            fw = W * min(1.0, rpm / SH_MAX)
-            if fw > 1:
-                ex = x0 + fw
-                d.rectangle((x0, y0, ex, y1), fill=RED if alert else (238, 240, 244, 255))
-                d.rectangle((x0, y0, ex, y0 + (y1 - y0) * .35), fill=RED if alert else WHITE)   # 위쪽 밝은 띠
-                if not alert and ex > red_from:
-                    d.rectangle((red_from, y0, ex, y1), fill=RED)
-                if fw < W - 1:
-                    d.rectangle((ex - 2 * SS, y0 - 6 * SS, ex + 2 * SS, y1), fill=(255, 140, 30, 255))
-            out[(SH_ALERT if alert else SH_SWEEP) + step] = png(down(im), 16)
+            lit = int(rpm * N / SH_MAX + 0.5)
+            # 1배로 그림(가장자리 섞인 색이 없어 그림 묶음이 가벼움)
+            im = Image.new("RGBA", (SH_W, 80), CLEAR); d = ImageDraw.Draw(im)
+            x0, x1, y0, y1, sk = 20, SH_W - 20, 8, 72, 18
+            for i in range(N):
+                on, off = mcol((i + 1) * SH_MAX / N)
+                a_ = x0 + (x1 - x0) * i / N; b_ = x0 + (x1 - x0) * (i + 1) / N - 6
+                col = (WHITE if alert else on) if i < lit else off
+                d.polygon([(a_ + sk, y0), (b_ + sk, y0), (b_, y1), (a_, y1)], fill=col)
+            out[(SH_ALERT if alert else SH_SWEEP) + step] = png(im, 12)
     # 시프트 라이트 12칸: 흰 6 → 노랑 3 → 빨강 3, 13 = 전부 빨강(변속!)
     for step in range(14):
         im, d = canvas(SH_W, 76); n = 12
@@ -377,11 +382,7 @@ def shift_background(theme):
     p = pal(theme); W, H = 1104, 420
     base = backdrop(theme, W, H, stripes=False); im, d = canvas(W, H)
     tile(d, (0, 0, (W - 1) * SS, 236 * SS), p, c=18)
-    tile(d, (0, 244 * SS, (W - 1) * SS, 376 * SS), p, c=18, tab=False)
-    # 아래 칸: BMW M 세 줄(하늘·파랑·빨강) 비스듬 띠
-    for k, col in enumerate(((129, 196, 255, 255), (22, 88, 142, 255), (231, 34, 46, 255))):
-        x = (22 + k * 26) * SS
-        d.polygon([(x + 8 * SS, 244 * SS), (x + 30 * SS, 244 * SS), (x + 24 * SS, 254 * SS), (x + 2 * SS, 254 * SS)], fill=col)
+    tile(d, (0, 244 * SS, (W - 1) * SS, 376 * SS), p, c=18)
     base.alpha_composite(down(im)); return base
 
 
