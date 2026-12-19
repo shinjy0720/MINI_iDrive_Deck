@@ -54,27 +54,9 @@ def down(im):
     return im.resize((im.width // SS, im.height // SS), Image.LANCZOS)
 
 
-def backdrop(theme, w, h, stripes=True):
-    """테마 바탕: 화이트 = 실버 그라데이션, 블랙 = 카본 무늬. (1배 크기)"""
-    if theme == "white":
-        im = Image.new("RGB", (w, h)); px = im.load()
-        for y in range(h):
-            for x in range(w):
-                t = x / w; u = y / h; v = int(184 - 40 * u + 18 * (1 - abs(t - 0.45) * 2))
-                px[x, y] = (v, v + 2, v + 6)
-    else:
-        im = Image.new("RGB", (w, h), (12, 12, 14)); d = ImageDraw.Draw(im); s = 4
-        for y in range(0, h, s):
-            for x in range(0, w, s):
-                v = 20 if ((x // s) + (y // s)) % 2 else 15
-                d.rectangle((x, y, x + s - 1, y + s - 1), fill=(v, v, v + 2))
-        sh = Image.new("L", (w, h), 0); ImageDraw.Draw(sh).ellipse((w * 0.2, -h * 0.7, w * 0.9, h * 0.8), fill=60)
-        im = Image.composite(Image.new("RGB", (w, h), (52, 54, 58)), im, sh.filter(ImageFilter.GaussianBlur(120)))
-    if stripes:
-        d = ImageDraw.Draw(im)
-        d.polygon([(0, h - 150), (0, h - 112), (112, h), (74, h)], fill=RED[:3])
-        d.polygon([(0, h - 98), (0, h - 86), (86, h), (74, h)], fill=(240, 240, 242) if theme == "black" else (36, 36, 40))
-    return im.convert("RGBA")
+def backdrop(theme, w, h):
+    """앱 바탕: 투명(사용자 12/19 — iDrive 테마 바탕이 그대로 보이게). 칸·버튼만 그림."""
+    return Image.new("RGBA", (w, h), CLEAR)
 
 
 def chamfer(d, box, c, fill=None, outline=None, width=1):
@@ -139,7 +121,7 @@ BOOST_BTN_Y = (372, 416)
 
 def boost_background(theme):
     p = pal(theme); W, H = 1172, 420
-    base = backdrop(theme, W, H, stripes=False)
+    base = backdrop(theme, W, H)
     im, d = canvas(W, H)
     for i in range(9):
         x, y = boost_tile_xy(i)
@@ -231,7 +213,7 @@ def name_image(text, w, h, size):
 
 def boost_images(theme):
     p = pal(theme); out = {}
-    out[56300] = png(boost_background(theme).convert("RGB"))
+    out[56300] = png(boost_background(theme))
     bars = {s: png(boost_bar(s, 32, (240, 12), p), 8) for s in range(33)}
     vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 8) for s in range(21)}
     dials = {s: png(boost_dial(s, 12, p), 16) for s in range(13)}   # 8색 이상이어야 흰 바늘이 남음
@@ -362,14 +344,14 @@ def shift_images(theme):
             d.text((x, 13 * SS), str(k // 2), font=font(NUM, 22), fill=c, anchor="ma")
     out[SH_SCALE] = png(down(im))
     out[SH_LOWER] = png(Image.new("RGBA", (1, 1), CLEAR))
-    out[SH_BG] = png(shift_background(theme).convert("RGB"))
+    out[SH_BG] = png(shift_background(theme))
     return out
 
 
 def shift_background(theme):
     """패널 두 칸(위: 불빛·숫자, 아래: 막대·눈금) — 앱 바탕(우리 XML 에 추가, 번호 56661)."""
     p = pal(theme); W, H = 1104, 420
-    base = backdrop(theme, W, H, stripes=False); im, d = canvas(W, H)
+    base = backdrop(theme, W, H); im, d = canvas(W, H)
     tile(d, (0, 0, (W - 1) * SS, 236 * SS), p, c=18)
     tile(d, (0, 244 * SS, (W - 1) * SS, 376 * SS), p, c=18)
     base.alpha_composite(down(im)); return base
@@ -398,7 +380,7 @@ def l_card_x(i):
 
 
 def launch_background(theme, mode):
-    p = pal(theme); base = backdrop(theme, L_W, L_H, stripes=False); im, d = canvas(L_W, L_H)
+    p = pal(theme); base = backdrop(theme, L_W, L_H); im, d = canvas(L_W, L_H)
     tile(d, (0, 0, (L_W - 1) * SS, (L_H - 1) * SS), p, c=20)
     for x0, x1, m in L_MODE_BTNS:
         button_art(d, (x0, 16, x1, 60), L_MODES[m][0], p, on=(m == mode))
@@ -418,7 +400,7 @@ def launch_background(theme, mode):
 
 def launch_images(theme):
     p = pal(theme); out = {}
-    for m in range(4): out[L_BG + m] = png(launch_background(theme, m).convert("RGB"))
+    for m in range(4): out[L_BG + m] = png(launch_background(theme, m))
     def glyphs(w, h, size, color, glow=False):
         res = []
         for ch in "0123456789. ":
@@ -454,7 +436,7 @@ E_BTNS = ((10, 300, "엔진 코드 읽기"), (316, 520, "다음 쪽"), (536, 770
 
 
 def codes_background(theme):
-    p = pal(theme); base = backdrop(theme, E_W, E_H, stripes=False); im, d = canvas(E_W, E_H)
+    p = pal(theme); base = backdrop(theme, E_W, E_H); im, d = canvas(E_W, E_H)
     tile(d, (10 * SS, 6 * SS, 1100 * SS, 62 * SS), p, c=12)
     for i in range(4):
         y = 72 + i * 67
@@ -467,7 +449,7 @@ def codes_background(theme):
 
 
 def codes_images(theme):
-    return {E_BG: png(codes_background(theme).convert("RGB")), 56701: png(Image.new("RGBA", (1, 1), CLEAR))}
+    return {E_BG: png(codes_background(theme)), 56701: png(Image.new("RGBA", (1, 1), CLEAR))}
 
 
 APPS = {"BoostDeck": boost_images, "ShiftDeck": shift_images, "LaunchDeck": launch_images, "EngineCodes": codes_images}

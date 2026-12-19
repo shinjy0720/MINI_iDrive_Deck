@@ -22,6 +22,17 @@ def font(size):
     return ImageFont.truetype(FONT, size, index=1)
 
 
+def idrive_backdrop():
+    """앱 바탕이 투명이라 뒤에 iDrive 테마 바탕이 보임 — MINI 실차 사진의 청록 그라데이션을 흉내."""
+    im = Image.new("RGBA", (1280, 480))
+    px = im.load()
+    for y in range(480):
+        for x in range(1280):
+            t = x / 1279
+            px[x, y] = (int(40 + 70 * t), int(120 + 70 * t), int(150 + 40 * t), 255)
+    return im
+
+
 class Package:
     def __init__(self, path):
         self.z = ZipFile(path)
@@ -33,7 +44,7 @@ class Package:
         image_of.update({str(k): str(v) for k, v in (models or {}).items()})
         texts = {str(k): v for k, v in (texts or {}).items()}
         imgs = ZipFile(io.BytesIO(self.z.read(f"{app}/{app}_ALL_Images.zip")))
-        screen = Image.new("RGBA", (1280, 480), (0, 0, 0, 255))
+        screen = idrive_backdrop()
         d = ImageDraw.Draw(screen)
         st = next(s for s in a.iter("hmiState") if s.get("id") == state)
         d.text((57, 8), st.get("text"), font=font(28), fill=(230, 230, 232))

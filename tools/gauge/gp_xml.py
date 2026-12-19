@@ -137,6 +137,12 @@ def boost(xml_text):
     for sid in range(510, 519):
         st = _state(app, sid)
         _remove(st, lambda c: c.tag == "radiobutton" and c.get("text") in BOOST_DROP)
+    # 옵션 메뉴의 '설정' 은 뺌: iDrive 가 옵션 칸(오른쪽) 안에 설정 목록을 띄워 게이지 위에 겹쳐 보임(실차 12/19).
+    # 화면 아래 '설정' 버튼으로 열면 전체 화면
+    opts = main.find("optionComponents")
+    _remove(opts, lambda c: c.tag == "button" and c.get("action") == "520")
+    if not len(opts):
+        main.remove(opts)
     # '속도' 단위 화면 제목(신호 이름 'Speed' 와 글자가 같아 번역표와 따로)
     _state(app, 522).set("text", "속도 단위")
     return _dump(root)
@@ -175,7 +181,6 @@ def shift(xml_text):
     states.clear()
     main = ET.SubElement(states, "hmiState", id="100", text="변속 게이지")
     opts = ET.SubElement(main, "optionComponents")
-    ET.SubElement(opts, "button", id="30", action="40", text="변속 알림 RPM")
     ET.SubElement(opts, "button", id="31", action="48", text="속도 단위")
     comps = ET.SubElement(main, "components")
     L = 52

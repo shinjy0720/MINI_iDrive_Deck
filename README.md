@@ -12,7 +12,7 @@ BMW/MINI NBT Evo iDrive 센터 화면용 게이지 앱(ID6 Apps)의 **MINI GP �
 테마는 화이트(실버) / 블랙(카본) 두 가지 — 릴리스 파일 `MINI-iDrive-Gauges-KO.zip`(화이트), `MINI-iDrive-Gauges-KO-Black.zip`(블랙).
 `MINI-iDrive-ID6Apps-EN.zip` 은 원작 전체(영문, 무변경).
 
-## 화면 (gauge-v12, 값은 예시)
+## 화면 (gauge-v13, 값은 예시 — 앱 바탕은 투명이라 iDrive 테마 바탕이 보임)
 
 | | 화이트 | 블랙 |
 |---|---|---|

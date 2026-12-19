@@ -19,6 +19,9 @@ from zipfile import ZipFile
 
 APPS = ("BoostDeck", "ShiftDeck", "LaunchDeck", "EngineCodes")
 LIMIT = {"BoostDeck": 850_000}
+# 게이지 화면(state 100, 고장 코드는 101)에 꼭 있어야 하는 화면 버튼 동작
+SCREEN_BUTTONS = {"BoostDeck": {"520", "500", "2060", "2061"}, "ShiftDeck": {"400", "402", "404", "405", "407", "410", "40"},
+                  "LaunchDeck": {"43", "44", "46"}, "EngineCodes": {"23", "29", "25"}}
 DEFAULTS = ("BoostDeck.prefs", "BoostDeck.signals", "ShiftDeck.v2.prefs", "LaunchDeck.prefs")
 
 
@@ -45,6 +48,11 @@ def check_app(z, app):
         dup = [k for k, v in collections.Counter(ids).items() if v > 1]
         if dup:
             bad.append(f"화면 {st.get('id')}: 부품 번호 겹침 {dup}")
+    main = next(st for st in a.iter("hmiState") if st.get("id") == ("101" if app == "EngineCodes" else "100"))
+    comps = main.find("components")
+    have = {b.get("action") for b in comps.findall("button")} if comps is not None else set()
+    if SCREEN_BUTTONS[app] - have:
+        bad.append(f"화면 버튼 없음: 동작 {sorted(SCREEN_BUTTONS[app] - have)}")
     if len(images_zip) > LIMIT.get(app, 2_000_000):
         bad.append(f"이미지 묶음 {len(images_zip)} 바이트 — 한도 {LIMIT.get(app, 2_000_000)}")
     if b"MINI_iDrive_Deck native build" not in z.read(f"{app}/lib{app}.so"):
