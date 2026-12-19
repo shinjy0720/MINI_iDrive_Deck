@@ -104,19 +104,24 @@ def bar(ch, step):
 
 
 def swatch(rgb, n, sel):
+    """토글 칸: GP 버튼처럼 왼쪽 위·오른쪽 아래를 깎은 모양 + 얇은 밝은 테두리."""
     w, h = L.SW_W, L.SW_H
     im = Image.new("RGBA", (w * SS, h * SS), CLEAR); d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, w * SS, h * SS), fill=rgb + (255,))
+    pts = chamfer_pts(SS, SS, (w - 1) * SS, (h - 1) * SS, 12 * SS)
+    d.polygon(pts, fill=rgb + (255,))
+    d.line(pts + [pts[0]], fill=(230, 236, 240, 200), width=2 * SS, joint="curve")
     lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
-    text_c(d, (0, 0, w, h), str(n), 24, (17, 17, 17, 255) if lum > 170 else (255, 255, 255, 255))
+    text_c(d, (0, 0, w, h), str(n), 24, (17, 17, 17, 255) if lum > 170 else (255, 255, 255, 255), bold=True)
     return png(down(im))
 
 
 def outline():
+    """고른 칸 표시: 칸보다 3px 큰 같은 모양의 흰 테두리."""
     w, h = L.SW_W + 6, L.SW_H + 6
-    im = Image.new("RGBA", (w, h), CLEAR); d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, w - 1, h - 1), outline=(255, 255, 255, 255), width=3)
-    return png(im)
+    im = Image.new("RGBA", (w * SS, h * SS), CLEAR); d = ImageDraw.Draw(im)
+    pts = chamfer_pts(2 * SS, 2 * SS, (w - 2) * SS, (h - 2) * SS, 14 * SS)
+    d.line(pts + [pts[0]], fill=(255, 255, 255, 255), width=3 * SS, joint="curve")
+    return png(down(im))
 
 
 def preview():
