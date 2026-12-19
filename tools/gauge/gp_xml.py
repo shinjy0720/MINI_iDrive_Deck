@@ -121,7 +121,18 @@ def boost(xml_text):
         _new_image_model(app, 390 + i, 57000)
     # 화면 버튼(그림은 바탕에, 위에 투명 버튼). 투명 이미지 모델 66 → 57000
     _new_image_model(app, 66, 57000)
-    actions = {"설정": 520, "게이지 구성": 500, "막대": 2060, "원형": 2061}
+    # 실차 12/20 00:16(gauge-v20): 설정을 독립 상태로 해도 '설정'에 초점이 가면 목록이 오른쪽에 미리 보임 — iDrive 는 버튼의
+    # hmiAction 이 목록 상태를 가리키면 미리 보여 줌. → 설정 버튼은 묶음 동작(raAction + hmiAction 520)으로: 열기는 같고,
+    # 미리 보기 대상이 바로 안 보이게(막대·원형 버튼이 이미 쓰는 묶음 방식, 그쪽은 미리 보기 없음).
+    acts = app.find("actions")
+    used = {e.get("id") for e in app.iter() if e.get("id")}
+    sid = 2990
+    while any(str(sid + k) in used for k in range(3)): sid += 3
+    comb = ET.SubElement(acts, "combinedAction", id=str(sid))
+    inner = ET.SubElement(comb, "actions")
+    ET.SubElement(inner, "raAction", id=str(sid + 1))
+    ET.SubElement(inner, "hmiAction", id=str(sid + 2), target="520")
+    actions = {"설정": sid, "게이지 구성": 500, "막대": 2060, "원형": 2061}
     y0, y1 = A.BOOST_BTN_Y
     for k, (x0, x1, text, _) in enumerate(A.BOOST_BUTTONS):
         _button(comps, 600 + k, actions[text], 66, x0 + 24, y0 + 13, x1 - x0, y1 - y0)
