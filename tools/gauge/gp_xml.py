@@ -136,7 +136,7 @@ def boost(xml_text):
     y0, y1 = A.BOOST_BTN_Y
     for k, (x0, x1, text, _) in enumerate(A.BOOST_BUTTONS):
         b = _button(comps, 600 + k, actions[text], 66, x0 + 24, y0 + 13, x1 - x0, y1 - y0)
-        if text == "설정":
+        if text in ("설정", "게이지 구성"):   # 12/20 동영상: '게이지 구성'(목록 500, 부모 520)에 초점이 가도 설정 목록이 미리 보임
             # 실차 12/20 00:48: 묶음 동작으로도 미리 보기가 남음 → 사용자 요청 "iDrive 토글로는 선택 안 되게, 터치로만".
             # 속성 2(선택 가능)=false: 컨트롤러 초점이 건너뛰어 미리 보기가 안 뜸. 터치로 열리는지는 실차 확인.
             ET.SubElement(b.find("properties"), "property", id="2", value="false")
