@@ -38,6 +38,11 @@ public:
     }
 
     const char* host() const { return host_; }
+
+    // MINI (12/19 실차): 헤드유닛 쪽에서 HSFZ 로 DME 에 닿지 않고(게이트웨이가 6801 을 안 받음) MOST 로만 값이 왔다.
+    // 'auto' 로 두면 HSFZ 를 5번 실패해야 MOST 로 넘어가고, --session 에서는 잠금을 못 잡으면 실패로 세지 않아 영영 안 넘어간다.
+    // 그래서 게이트웨이를 직접 넣지 않았으면(gateway-ip.txt 없음) 처음부터 MOST.
+    const char* transport() const { return strcmp(host_, "auto") ? "auto" : "most"; }
 };
 #endif
 #endif

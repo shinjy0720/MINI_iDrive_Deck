@@ -340,8 +340,8 @@ void BoostDeck::startVisibleCollector() {
     char selected[16];
     snprintf(selected,sizeof selected,"%u",mask);
     const char *args[]={kCollector,"--host",gateway.host(),"--session","--signals",selected,
-                       0,0,0};
-    unsigned next=6;
+                       "--transport",gateway.transport(),0,0,0};   // MINI: gateway-ip 없으면 MOST
+    unsigned next=8;
     if (mask & (1u<<BD_ETHANOL)) args[next++]="--ethanol";
     if (diesel_) args[next]="--diesel";
     collector_=launch(args,-1);

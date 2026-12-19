@@ -157,7 +157,7 @@ void EngineCodes::startCodes(bool clear) {
         return;
     }
     const DiagnosticGateway gateway("/var/opt/hmi/data/ID5/Plugins/" "EngineCodes" "/gateway-ip.txt");
-    const char *args[]={worker_,"--host",gateway.host(),clear ? "--clear" : "--codes",0};
+    const char *args[]={worker_,"--host",gateway.host(),"--transport",gateway.transport(),clear ? "--clear" : "--codes",0};  // MINI: MOST
     if (fcntl(channel[0],F_SETFL,O_NONBLOCK)>=0 &&
         fcntl(channel[0],F_SETFD,FD_CLOEXEC)>=0 && fcntl(channel[1],F_SETFD,FD_CLOEXEC)>=0)
         codes_pid_=launch(args,channel[1]);

@@ -269,7 +269,7 @@ public:
             const DiagnosticGateway gateway(kLaunchGateway);
             char port[8];
             snprintf(port, sizeof port, "%u", LAUNCH_DRIVE_PORT);
-            const char* args[] = {kLaunchWorker, "--host", gateway.host(), "--udp-port", port, "--speed-only", 0};
+            const char* args[] = {kLaunchWorker, "--host", gateway.host(), "--transport", gateway.transport(), "--udp-port", port, "--speed-only", 0};  // MINI: MOST
             child_ = launch(args, -1);
             retry_at_ = now + 1000;
         }

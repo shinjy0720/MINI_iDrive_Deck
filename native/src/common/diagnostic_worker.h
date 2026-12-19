@@ -11,7 +11,7 @@
 static inline pid_t launch(const char *const *args,int output) {
     pid_t child=-1;
     // /opt/sys/lib holds the DSI libraries the workers' MOST fallback opens.
-    char library_path[] = "LD_LIBRARY_PATH=/lib:/usr/lib:/boot/lib:/opt/sys/lib";
+    char library_path[] = "LD_LIBRARY_PATH=/lib:/usr/lib:/boot/lib:/opt/sys/lib:/opt/hmi/lib";  // MINI: + /opt/hmi/lib (진단 v6 에서 MOST 가 열린 경로)
     char *environment[] = {library_path, 0};
     int error;
 #ifdef __QNX__
