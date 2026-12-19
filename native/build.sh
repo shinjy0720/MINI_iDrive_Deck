@@ -13,7 +13,7 @@ mkdir -p out/stubs
 "${CC[@]}" -c src/common/launch_timer.c -o out/launch_timer.o
 "${CC[@]}" -c rt.c -o out/rt.o
 clang "${T[@]}" -c rt_s.S -o out/rt_s.o
-for p in boost_deck:BoostDeck shift_deck:ShiftDeck launch_deck:LaunchDeck engine_codes:EngineCodes; do
+for p in boost_deck:BoostDeck shift_deck:ShiftDeck launch_deck:LaunchDeck engine_codes:EngineCodes ambient:MINIAmbient; do
   "${CXX[@]}" -c src/plugins/${p%%:*}.cpp -o out/${p##*:}.o
 done
 # stubs: every undefined name, bmw::/C++ runtime into the framework / libstdc++ stubs, the rest into libc
@@ -37,4 +37,5 @@ L=(-Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so -l:libsocket.so.
 "${LD[@]}" -soname libShiftDeck.so -o out/libShiftDeck.so out/ShiftDeck.o out/core.o out/rt.o out/rt_s.o "${L[@]}"
 "${LD[@]}" -soname libLaunchDeck.so -o out/libLaunchDeck.so out/LaunchDeck.o out/core.o out/launch_timer.o out/rt.o out/rt_s.o "${L[@]}"
 "${LD[@]}" -soname libEngineCodes.so -o out/libEngineCodes.so out/EngineCodes.o out/rt.o out/rt_s.o "${L[@]}"
+"${LD[@]}" -soname libMINIAmbient.so -o out/libMINIAmbient.so out/MINIAmbient.o out/rt.o out/rt_s.o "${L[@]}"
 ls -l out/*.so

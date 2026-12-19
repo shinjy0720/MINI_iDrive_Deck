@@ -1,0 +1,47 @@
+# -*- coding: utf-8 -*-
+"""MINIAmbient 화면 배치·그림 번호(그림 생성 ambient_art.py, 화면 XML ambient_app.py, 프로그램 native/src/plugins/ambient.cpp 가 같이 씀).
+좌표는 iDrive 앱 화면 좌표(제목 줄 아래가 y=0) = 게이지 시뮬레이터 '엠비언트 조명 (안)' 좌표."""
+BG_W, BG_H = 1260, 420
+SET_BTN = [(60 + k * 270, 12, 258, 52) for k in range(2)]
+SET_TEXT = ["라운지  MID · GREEN", "스포츠  SPORT"]
+PANEL = (60, 82, 388, 250)
+RING_CX, RING_CY, RING_R, RING_S = 254, 207, 104, 248
+RING_BOX = (RING_CX - RING_S // 2, RING_CY - RING_S // 2, RING_S, RING_S)
+CH_NAMES = ["빨강", "초록", "파랑"]
+CH_RGB = [(255, 40, 40), (40, 220, 80), (40, 110, 255)]
+CH_Y = [86 + i * 82 for i in range(3)]
+CH_LABEL = [(480, y, 70, 52) for y in CH_Y]
+MINUS = [(556, y, 52, 52) for y in CH_Y]
+PLUS = [(1052, y, 52, 52) for y in CH_Y]
+TRACK = [(626, y + 18, 408, 16) for y in CH_Y]
+VALUE = [(1118, y + 4, 90, 44) for y in CH_Y]
+SW_W, SW_H = 96, 52
+SWATCH = [(60 + k * 108, 350, SW_W, SW_H) for k in range(6)]
+OUTLINE = [(x - 3, y - 3, SW_W + 6, SW_H + 6) for x, y, _, _ in SWATCH]
+RESET = (780, 348, 190, 56)
+APPLY = (990, 348, 190, 56)
+CAP_PANEL = (76, 88, 330, 34)
+CAP_TOGGLE = (880, 18, 330, 40)
+HEX_BOX = (RING_CX - 74, RING_CY - 40, 160, 40)
+RGB_BOX = (RING_CX - 82, RING_CY + 4, 176, 36)
+BAR_STEPS = 51                    # 0..255 를 5 단위
+
+# 순정 12색 = 라운지 6(MID·GREEN) + 스포츠 6(SPORT), 천장 토글(BMW 2021 보도자료). 칸별 RGB 는 공개 안 됨 → 추정값, BDC 읽기로 바꿀 것.
+DEFAULTS = [[(0, 200, 200), (0, 120, 150), (30, 90, 255), (220, 235, 255), (140, 80, 255), (40, 210, 120)],
+            [(255, 20, 20), (255, 110, 0), (255, 170, 30), (255, 30, 140), (255, 255, 255), (200, 0, 60)]]
+
+# 그림 번호
+IMG_BG, IMG_CLEAR, IMG_OUTLINE = 70000, 70001, 70002
+IMG_SET_TEXT = 70010              # +2*묶음 (+0 흰 글자, +1 검은 글자)
+IMG_APPLY_TEXT = 70014            # +0 흰, +1 검은
+IMG_RING, IMG_SET_FILL, IMG_APPLY_FILL, IMG_LINE = 70100, 70400, 70700, 71000   # +색 번호(0..215)
+IMG_BAR = 71300                   # +채널*64+단계
+IMG_SWATCH = 71500                # +묶음*6+칸
+
+
+def qindex(rgb):
+    return sum(((v + 25) // 51) * m for v, m in zip(rgb, (36, 6, 1)))
+
+
+def level_rgb(i):
+    return (i // 36 * 51, i // 6 % 6 * 51, i % 6 * 51)

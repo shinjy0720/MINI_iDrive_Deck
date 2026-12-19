@@ -17,11 +17,12 @@ import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
-APPS = ("BoostDeck", "ShiftDeck", "LaunchDeck", "EngineCodes")
+APPS = ("BoostDeck", "ShiftDeck", "LaunchDeck", "EngineCodes", "MINIAmbient")
 LIMIT = {"BoostDeck": 850_000}
 # 게이지 화면(state 100, 고장 코드는 101)에 꼭 있어야 하는 화면 버튼 동작
 SCREEN_BUTTONS = {"BoostDeck": {"520", "500", "2060", "2061"}, "ShiftDeck": {"400", "402", "404", "405", "407", "410", "40"},
-                  "LaunchDeck": {"43", "44", "46"}, "EngineCodes": {"23", "29", "25"}}
+                  "LaunchDeck": {"43", "44", "46"}, "EngineCodes": {"23", "29", "25"},
+                  "MINIAmbient": {"30", "31", "40", "41", "45", "50", "55", "60", "61"}}
 DEFAULTS = ("BoostDeck.prefs", "BoostDeck.signals", "ShiftDeck.v2.prefs", "LaunchDeck.prefs")
 
 
