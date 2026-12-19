@@ -130,9 +130,9 @@ public:
         Action a; a.m_obj = this;
 #define ON(id, ...) a.m_exec = &Action::execImpl<MINIAmbient, &MINIAmbient::__VA_ARGS__ >; addHandler(id, a)
         ON(A_SET, pickSet<0>); ON(A_SET + 1, pickSet<1>);
-        ON(A_MINUS, step<0, -5>); ON(A_MINUS + 1, step<0, 5>);
-        ON(A_MINUS + 2, step<1, -5>); ON(A_MINUS + 3, step<1, 5>);
-        ON(A_MINUS + 4, step<2, -5>); ON(A_MINUS + 5, step<2, 5>);
+        ON(A_MINUS, step<0, -1>); ON(A_MINUS + 1, step<0, 1>);
+        ON(A_MINUS + 2, step<1, -1>); ON(A_MINUS + 3, step<1, 1>);
+        ON(A_MINUS + 4, step<2, -1>); ON(A_MINUS + 5, step<2, 1>);
         ON(A_SLOT, pickSlot<0>); ON(A_SLOT + 1, pickSlot<1>); ON(A_SLOT + 2, pickSlot<2>);
         ON(A_SLOT + 3, pickSlot<3>); ON(A_SLOT + 4, pickSlot<4>); ON(A_SLOT + 5, pickSlot<5>);
         ON(A_RESET, reset); ON(A_APPLY, apply);

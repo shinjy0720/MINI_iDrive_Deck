@@ -3,11 +3,12 @@
 BMW/MINI NBT Evo iDrive 센터 화면용 게이지 앱(ID6 Apps)의 **MINI GP 스타일 한글판** 빌드와 릴리스.
 설치는 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) 앱의 'iDrive 게이지' 탭에서 합니다(이 레포의 `gauge-*` 릴리스를 받음).
 
-## 들어 있는 앱 (4종)
+## 들어 있는 앱 (게이지 4종 + 엠비언트)
 - 실시간 게이지 (BoostDeck)
 - 변속 게이지 (ShiftDeck)
 - 런치/가속 타이머 (LaunchDeck)
 - 엔진 고장 코드 (EngineCodes)
+- 엠비언트 조명 (MINIAmbient) — gauge-v33 부터, 우리가 새로 만든 플러그인(아래)
 
 화면 바탕과 칸 안은 투명이라 iDrive 테마 바탕이 그대로 비칩니다(테마 하나) — 릴리스 파일 `MINI-iDrive-Gauges-KO.zip`.
 `MINI-iDrive-ID6Apps-EN.zip` 은 원작 전체(영문, 무변경).
@@ -23,8 +24,31 @@ BMW/MINI NBT Evo iDrive 센터 화면용 게이지 앱(ID6 Apps)의 **MINI GP �
 | 런치/가속 타이머 — 준비 | ![](docs/screenshots/launch-ready.png) |
 | 런치/가속 타이머 — 신기록 | ![](docs/screenshots/launch-best.png) |
 | 엔진 고장 코드 | ![](docs/screenshots/codes.png) |
+| 엠비언트 조명 (gauge-v35) | ![](docs/screenshots/ambient.png) |
 
 사진은 `tools/gauge/preview.py` 가 릴리스 패키지의 실제 화면 XML·그림으로 만든 것(제목줄·글자는 iDrive 를 흉내 냄).
+
+## 엠비언트 조명 (MINIAmbient)
+F56 LCI(2021~) 엠비언트 12색 — **라운지 6색(MID·GREEN)** 과 **스포츠 6색(SPORT)**, 천장 토글로 고름 — 의 토글 칸마다 RGB 를 고르는 화면.
+
+- 위: 라운지 / 스포츠 묶음. 오른쪽 위에 지금 고른 칸("라운지 · 천장 토글 1번째 색").
+- 왼쪽: 가운데 원형 디스플레이 링 미리보기 + 색상 코드(HEX)·RGB 숫자.
+- 오른쪽: 빨강·초록·파랑 — **−/+ 는 1씩**(컨트롤러·터치), **막대는 원하는 위치를 터치하면 그 값(5 단위)**. 막대 칸은 터치 전용이라 컨트롤러는 건너뜀. iDrive 에는 끄는 부품이 없어 끌기는 안 됨.
+- 아래: 이 묶음의 토글 1~6번 칸(순정 색), '원래대로'(이 칸 순정 색으로), '적용'.
+- 고른 색이 링·선택된 묶음 버튼·'적용'·제목 줄 색이 됨(밝은 색이면 글자 검게). iDrive 는 실행 중 그림을 못 그려서 색 그림은 채널 6단계 216색으로 미리 그림 — 가장 가까운 색으로 보이고, 숫자는 정확한 값.
+- 저장: `/var/opt/hmi/data/ID5/MINIAmbient.prefs` (다음에 열어도 그대로).
+
+**지금 상태**
+- 차 조명에 실제로 쓰지는 않음: '적용'은 `/var/opt/hmi/data/ID5/MINIAmbient.apply` 요청 파일만 남김("저장됨 · 차에 쓰기는 BDC 확인 뒤").
+- 토글 칸 순정 RGB 는 공개 자료가 없어 **추정값**.
+- 목표: '적용'하면 BDC 코딩(컬러 표)에 써서 **다음에 바꿀 때까지 계속 유지**(플러그인을 안 켜도, 재시동·재부팅 뒤에도). 게이지처럼 켰을 때만 도는 방식이 아님.
+
+**다음 단계**
+1. 설치 앱 'BDC·헤드유닛 읽기 (엠비언트 조사)'(v3.2.20~): BDC(0x40)·헤드유닛(0x63) 코딩 DID 와 헤드유닛 파일의 엠비언트 항목을 읽기만 함. 라운지·스포츠에서 토글 색을 바꿔 가며 몇 번 읽어 비교.
+2. 컬러 표 위치·순정 값 확인 → 순정 값으로 교체, 원래 값 백업 + 되돌리기를 갖춘 '차에 쓰기' 추가(바디 컨트롤러에 쓰는 첫 기능이라 따로 확인 뒤).
+3. 실차에서 흰색·노랑 같은 색이 틀어지면 차에 맞춘 보정.
+
+구성: `tools/ambient/ambient_layout.py`(배치·그림 번호), `ambient_art.py`(그림 → `MINIAmbient_ALL_Images.zip`, 로컬에서 돌려 커밋), `ambient_app.py`(manifest·화면 XML, CI), `native/src/plugins/ambient.cpp`(프로그램).
 
 ## 구성
 - `tools/gauge/build.py` — 원작 릴리스 zip 들을 받아 패키지를 만듦(CI)
