@@ -308,10 +308,23 @@ bool BoostDeck::onInit() {
     return true;
 }
 
+// MINI (12/20 실차): '설정' 화면 버튼(gp_xml 이 만든 component 602, 컨트롤러로는 선택 안 됨)으로 설정에 갔다 오면 iDrive 가
+// 커서를 그 버튼에 되돌려 오른쪽에 설정 목록 미리 보기가 뜸. → 게이지 화면을 떠날 때 버튼을 숨기고(속성 3 = 보임),
+// 돌아와 커서가 다른 데 잡힌 뒤(0.6초) 다시 보이게 한다.
+static const unsigned kSettingsButton = 602u, kPropVisible = 3u;
+static uint64_t g_show_settings_at = 0;
+
+static void settingsButtonVisible(bmw::PluginApp* app, bool on) {
+    bmw::Parcel value(on);
+    app->setProperty(kSettingsButton, kPropVisible, value);
+}
+
 bool BoostDeck::gaugeVisibility(const bmw::Parcel& event) {
     bool visible;
     if (!event.readBool(visible) || gauges_visible_==visible) return true;
     gauges_visible_=visible;
+    if (!visible) { settingsButtonVisible(this,false); g_show_settings_at=0; }
+    else g_show_settings_at=bd_mono_ms()+600;
     if (visible) updateModel(1880u,bmw::BasicString<char>(dctTemperatureLabel()));
     if (visible) {
         retry_at_=0;
@@ -438,6 +451,7 @@ bool BoostDeck::invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
 }
 
 void BoostDeck::poll() {
+    if (g_show_settings_at && bd_mono_ms()>=g_show_settings_at) { g_show_settings_at=0; settingsButtonVisible(this,true); }
     reapCollector();
     reapTone();
     startVisibleCollector();
