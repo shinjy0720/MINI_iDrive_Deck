@@ -12,7 +12,7 @@ BMW/MINI NBT Evo iDrive 센터 화면용 게이지 앱(ID6 Apps)의 **MINI GP �
 화면 바탕과 칸 안은 투명이라 iDrive 테마 바탕이 그대로 비칩니다(테마 하나) — 릴리스 파일 `MINI-iDrive-Gauges-KO.zip`.
 `MINI-iDrive-ID6Apps-EN.zip` 은 원작 전체(영문, 무변경).
 
-## 화면 (gauge-v14, 값은 예시 — 바탕·칸 투명이라 iDrive 테마 바탕이 비침)
+## 화면 (gauge-v17, 값은 예시 — 바탕·칸 투명이라 iDrive 테마 바탕이 비침)
 
 | 화면 | |
 |---|---|
