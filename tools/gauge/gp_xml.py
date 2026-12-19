@@ -93,6 +93,15 @@ def boost(xml_text):
     app = root.find("pluginApp")
     main = _state(app, 100)
     comps = main.find("components")
+    # 12/20 실차(사용자 제안): 설정·게이지 구성에 갔다 오면 커서가 거기 되돌아가 미리 보기가 뜸 → 플러그인이 돌아올 때
+    # 지금 모양(막대/원형) 버튼을 누른 것처럼 그 동작(2060/2061: 모양 저장 + 게이지 화면)을 한 번 실행한다(actionEvent).
+    ev = app.find("events")
+    if ev is None:
+        ev = ET.Element("events")
+        kids = list(app)
+        app.insert(kids.index(app.find("models")) + 1, ev)
+    ET.SubElement(ev, "actionEvent", id="9910", action="2060")
+    ET.SubElement(ev, "actionEvent", id="9911", action="2061")
     # 바탕: 버튼 줄까지 덮도록 420
     _props(_by_id(comps, 209), x=24, y=13, w=1172, h=420)
     # 칸 배치(gp_art.boost_tile_xy 와 같음). 이름 y+10, 값 y+46, 막대 y+150, 원형 y+84

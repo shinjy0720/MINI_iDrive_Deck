@@ -314,6 +314,10 @@ bool BoostDeck::onInit() {
 // 12/20: '게이지 구성'(602)과 '설정'(603, 맨 오른쪽) 둘 다 터치 전용 — 둘 다 숨겼다 다시 보이게.
 static const unsigned kTouchButtons[] = {602u, 603u}, kPropVisible = 3u;
 static uint64_t g_show_settings_at = 0;
+// 12/20 (사용자 제안): 숨겼다 보이게 해도 미리 보기가 남음 → 돌아오고 0.7초 뒤 지금 모양 버튼 동작을 한 번 실행
+// (XML actionEvent 9910 = 막대 2060, 9911 = 원형 2061). 그 실행이 게이지 화면을 다시 열어 보임 신호가 또 오므로 3초 안에는 다시 안 함.
+static uint64_t g_click_at = 0, g_last_click = 0;
+static bool g_was_hidden = false;
 
 static void settingsButtonVisible(bmw::PluginApp* app, bool on) {
     for (unsigned i = 0; i < sizeof kTouchButtons / sizeof kTouchButtons[0]; ++i) {
@@ -326,8 +330,12 @@ bool BoostDeck::gaugeVisibility(const bmw::Parcel& event) {
     bool visible;
     if (!event.readBool(visible) || gauges_visible_==visible) return true;
     gauges_visible_=visible;
-    if (!visible) { settingsButtonVisible(this,false); g_show_settings_at=0; }
-    else g_show_settings_at=bd_mono_ms()+600;
+    if (!visible) { settingsButtonVisible(this,false); g_show_settings_at=0; g_click_at=0; g_was_hidden=true; }
+    else {
+        const uint64_t now=bd_mono_ms();
+        g_show_settings_at=now+600;
+        if (g_was_hidden && (!g_last_click || now-g_last_click>3000)) g_click_at=now+700;
+    }
     if (visible) updateModel(1880u,bmw::BasicString<char>(dctTemperatureLabel()));
     if (visible) {
         retry_at_=0;
@@ -455,6 +463,10 @@ bool BoostDeck::invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
 
 void BoostDeck::poll() {
     if (g_show_settings_at && bd_mono_ms()>=g_show_settings_at) { g_show_settings_at=0; settingsButtonVisible(this,true); }
+    if (g_click_at && bd_mono_ms()>=g_click_at) {
+        g_click_at=0; g_last_click=bd_mono_ms();
+        triggerEvent(preferences_.choice[BOOST_STYLE] ? 9911u : 9910u);
+    }
     reapCollector();
     reapTone();
     startVisibleCollector();
