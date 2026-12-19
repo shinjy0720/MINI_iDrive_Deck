@@ -457,6 +457,12 @@ void BoostDeck::poll() {
         if (sscanf(packets[count],"%*s %*u %*u %*u %llu",&sent[count])!=1) sent[count]=0;
         ++count;
     }
+    // MINI 진단(12/20): 게이지가 띄운 컬렉터는 MOST 로 값을 받는데 화면은 '--' → 받는 쪽 상태를 /tmp/boostdeck-status.txt 로(2초마다).
+    static unsigned long st_recv=0, st_ok=0, st_parse=0, st_demo=0, st_future=0, st_old=0;
+    static uint64_t st_written=0, st_last_sent=0;
+    static char st_last[96];
+    st_recv+=count;
+    if (count) { snprintf(st_last,sizeof st_last,"%.90s",packets[count-1]); for (char* q=st_last;*q;++q) if (*q=='\n') *q=' '; }
     bool changed=false;
     while (gauges_visible_ && !stopping_) {
         unsigned best=count;
@@ -465,12 +471,33 @@ void BoostDeck::poll() {
         if (best==count) break;
         bd_frame next;
         sent[best]=0; // used up, whether it is accepted or not
-        if (bd_parse(packets[best],static_cast<size_t>(sizes[best]),&next) &&
-            !next.demo && next.sent_ms && next.sent_ms<=bd_mono_ms() &&
+        const bool parsed=bd_parse(packets[best],static_cast<size_t>(sizes[best]),&next)!=0;
+        if (!parsed) ++st_parse;
+        else if (next.demo) ++st_demo;
+        else if (!next.sent_ms || next.sent_ms>bd_mono_ms()) { ++st_future; st_last_sent=next.sent_ms; }
+        else if (received_ && next.sent_ms<received_) { ++st_old; st_last_sent=next.sent_ms; }
+        if (parsed && !next.demo && next.sent_ms && next.sent_ms<=bd_mono_ms() &&
             (!received_ || next.sent_ms>=received_)) {
             frame_=next; received_=next.sent_ms; // queued UDP does not reset sample age
+            ++st_ok;
             changed=true;
             break;
+        }
+    }
+    {
+        const uint64_t t=bd_mono_ms();
+        if (t-st_written>=2000) {
+            st_written=t;
+            FILE* f=fopen("/tmp/boostdeck-status.txt","w");
+            if (f) {
+                fprintf(f,"now=%llu fd=%d visible=%d stopping=%d collector=%d received=%llu valid=0x%x\n"
+                          "packets=%lu accepted=%lu parse_fail=%lu demo=%lu future=%lu older=%lu last_bad_sent=%llu\n"
+                          "last=%s\n",
+                        (unsigned long long)t,fd_,gauges_visible_?1:0,stopping_?1:0,(int)collector_,
+                        (unsigned long long)received_,frame_.valid,st_recv,st_ok,st_parse,st_demo,st_future,st_old,
+                        (unsigned long long)st_last_sent,st_last);
+                fclose(f);
+            }
         }
     }
     const uint64_t now=bd_mono_ms();
