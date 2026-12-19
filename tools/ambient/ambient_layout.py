@@ -20,7 +20,6 @@ SWATCH = [(60 + k * 108, 350, SW_W, SW_H) for k in range(6)]
 OUTLINE = [(x - 3, y - 3, SW_W + 6, SW_H + 6) for x, y, _, _ in SWATCH]
 RESET = (780, 348, 190, 56)
 APPLY = (990, 348, 190, 56)
-CAP_PANEL = (76, 88, 330, 34)
 CAP_TOGGLE = (880, 18, 330, 40)
 HEX_BOX = (RING_CX - 74, RING_CY - 40, 160, 40)
 RGB_BOX = (RING_CX - 82, RING_CY + 4, 176, 36)

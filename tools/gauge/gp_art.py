@@ -270,7 +270,6 @@ def shift_preset_boxes():
 
 def shift_images(theme):
     p = pal(theme); out = {}
-    ramp_w = (255, 255, 255, 255)
     # 변속 막대 — 우리 HUD Wide View 회전계(tachoRow)와 같은 M 색: 21칸 비스듬, ~3,000 하늘 / ~5,000 파랑 /
     # ~6,000 주황 / 그 위 빨강, 꺼진 칸은 같은 색의 어두운 판. 변속 알림을 넘으면 켜진 칸이 전부 흰색(HUD 와 같음)
     def mcol(top):

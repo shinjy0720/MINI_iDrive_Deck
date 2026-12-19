@@ -52,15 +52,17 @@ class MINIAmbient : public bmw::PluginApp {
         set_ = d[2]; slot_ = d[3];
         memcpy(colour_, d + 4, sizeof colour_);
     }
-    void save() {
+    // 바꿀 때마다 저장(다음에 열어도 그대로). 실패하면 오른쪽 위에 알림.
+    void commit(const char* status = 0) {
         unsigned char d[4 + sizeof colour_] = {'A', 1, static_cast<unsigned char>(set_), static_cast<unsigned char>(slot_)};
         memcpy(d + 4, colour_, sizeof colour_);
-        savePersistentBytes(kPrefs, d, sizeof d);
+        const bool ok = savePersistentBytes(kPrefs, d, sizeof d);
+        draw(ok ? status : ko::pick("Could not save the setting", "설정 저장 실패"));
     }
     void caption(const char* status) {
         char t[96];
         if (status) snprintf(t, sizeof t, "%s", status);
-        else snprintf(t, sizeof t, ko::pick("%s · roof toggle colour %u", "%s · 천장 토글 %u번째 색"), ko::on() ? kSetName[set_] : kSetKey[set_], slot_ + 1);
+        else snprintf(t, sizeof t, ko::pick("%s - roof toggle colour %u", "%s · 천장 토글 %u번째 색"), ko::on() ? kSetName[set_] : kSetKey[set_], slot_ + 1);
         ko::text(this, M_CAP_TOGGLE, t);
     }
     void draw(const char* status = 0) {
@@ -87,25 +89,25 @@ class MINIAmbient : public bmw::PluginApp {
         }
         snprintf(t, sizeof t, "#%02X%02X%02X", c[0], c[1], c[2]);
         ko::text(this, M_HEX, t);
-        snprintf(t, sizeof t, "%u · %u · %u", c[0], c[1], c[2]);
+        snprintf(t, sizeof t, ko::pick("%u, %u, %u", "%u · %u · %u"), c[0], c[1], c[2]);
         ko::text(this, M_RGB, t);
         caption(status);
     }
-    template <unsigned S> bool pickSet(const bmw::Parcel&) { set_ = S; slot_ = 0; save(); draw(); return true; }
-    template <unsigned K> bool pickSlot(const bmw::Parcel&) { slot_ = K; save(); draw(); return true; }
+    template <unsigned S> bool pickSet(const bmw::Parcel&) { set_ = S; slot_ = 0; commit(); return true; }
+    template <unsigned K> bool pickSlot(const bmw::Parcel&) { slot_ = K; commit(); return true; }
     template <unsigned Ch, int D> bool step(const bmw::Parcel&) {
         int v = cur()[Ch] + D;
         cur()[Ch] = static_cast<unsigned char>(v < 0 ? 0 : v > 255 ? 255 : v);
-        save(); draw(); return true;
+        commit(); return true;
     }
     void regTouch(bmw::Delegate<bool, const bmw::Parcel&>& a);
     template <unsigned I> bool touch(const bmw::Parcel&) {
         cur()[I / kCells] = static_cast<unsigned char>(I % kCells * 5 > 255 ? 255 : I % kCells * 5);
-        save(); draw(); return true;
+        commit(); return true;
     }
     bool reset(const bmw::Parcel&) {
         memcpy(cur(), kDefaults[set_][slot_], 3);
-        save(); draw(ko::pick("Restored factory colour", "순정 색으로 되돌림")); return true;
+        commit(ko::pick("Restored factory colour", "순정 색으로 되돌림")); return true;
     }
     bool apply(const bmw::Parcel&) {
         // 차에 쓰는 프로그램(다음 단계)이 읽을 요청: 첫 줄 = 이번에 고른 칸, 그 아래 12칸 전체
@@ -115,7 +117,7 @@ class MINIAmbient : public bmw::PluginApp {
             for (unsigned k = 0; k < 6; ++k)
                 n += snprintf(text + n, sizeof text - n, "%s %u %u %u %u\n", kSetKey[s], k + 1, colour_[s][k][0], colour_[s][k][1], colour_[s][k][2]);
         bool ok = savePersistentBytes(kApply, reinterpret_cast<const unsigned char*>(text), static_cast<size_t>(n));
-        draw(ok ? ko::pick("Saved — writing to the car comes later", "저장됨 · 차에 쓰기는 BDC 확인 뒤")
+        draw(ok ? ko::pick("Saved - writing to the car comes later", "저장됨 · 차에 쓰기는 BDC 확인 뒤")
                 : ko::pick("Could not save", "저장 실패"));
         return true;
     }

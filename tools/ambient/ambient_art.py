@@ -103,7 +103,7 @@ def bar(ch, step):
     return png(im)
 
 
-def swatch(rgb, n, sel):
+def swatch(rgb, n):
     """토글 칸: GP 버튼처럼 왼쪽 위·오른쪽 아래를 깎은 모양 + 얇은 밝은 테두리."""
     w, h = L.SW_W, L.SW_H
     im = Image.new("RGBA", (w * SS, h * SS), CLEAR); d = ImageDraw.Draw(im)
@@ -149,7 +149,7 @@ def main():
             files[L.IMG_BAR + ch * 64 + s] = bar(ch, s)
     for st in range(2):
         for k in range(6):
-            files[L.IMG_SWATCH + st * 6 + k] = swatch(L.DEFAULTS[st][k], k + 1, False)
+            files[L.IMG_SWATCH + st * 6 + k] = swatch(L.DEFAULTS[st][k], k + 1)
     out = HERE / "MINIAmbient_ALL_Images.zip"
     with ZipFile(out, "w", ZIP_DEFLATED) as z:
         for n in sorted(files):
