@@ -40,6 +40,7 @@ M_BAR, M_SWATCH, M_OUTLINE = 217, 220, 226
 M_HEX, M_RGB, M_CAP_PANEL, M_CAP_TOGGLE, M_VALUE = 240, 241, 242, 243, 244
 # 동작 번호
 A_SET, A_MINUS, A_PLUS, A_SLOT, A_RESET, A_APPLY = 30, 40, 41, 50, 60, 61
+A_TOUCH = 100                     # +채널*52+칸
 
 
 def props(e, box, selectable=None):
@@ -61,7 +62,7 @@ def xml():
     acts = ET.SubElement(app, "actions")
     ET.SubElement(acts, "hmiAction", id="10", target="100")
     ids = [A_SET, A_SET + 1] + [A_MINUS + 2 * i for i in range(3)] + [A_PLUS + 2 * i for i in range(3)] + \
-          [A_SLOT + k for k in range(6)] + [A_RESET, A_APPLY]
+          [A_SLOT + k for k in range(6)] + [A_RESET, A_APPLY] + list(range(A_TOUCH, A_TOUCH + 3 * (L.BAR_STEPS + 1)))
     for a in sorted(ids):
         ET.SubElement(acts, "raAction", id=str(a))
     models = ET.SubElement(app, "models")
@@ -94,8 +95,10 @@ def xml():
     def label(model, box):
         n[0] += 1; props(ET.SubElement(c, "label", id=str(n[0]), model=str(model)), box)
 
-    def button(action, box):
-        n[0] += 1; props(ET.SubElement(c, "button", id=str(n[0]), action=str(action), imageModel=str(M_CLEAR)), box)
+    def button(action, box, touch_only=False):
+        n[0] += 1; e = props(ET.SubElement(c, "button", id=str(n[0]), action=str(action), imageModel=str(M_CLEAR)), box)
+        if touch_only:
+            ET.SubElement(e.find("properties"), "property", id="2", value="false")
 
     image(M_BG, (0, 0, L.BG_W, L.BG_H))
     props(ET.SubElement(c, "image", id="65301", model="65300"), (0, 2, 1260, 3))
@@ -114,6 +117,9 @@ def xml():
     # 버튼(컨트롤러 순서: 위 → 아래, 왼 → 오른)
     for k in range(2):
         button(A_SET + k, L.SET_BTN[k])
+    for i in range(3):
+        for k, box in enumerate(L.touch_cells(i)):
+            button(A_TOUCH + i * (L.BAR_STEPS + 1) + k, box, touch_only=True)
     for i in range(3):
         button(A_MINUS + 2 * i, L.MINUS[i]); button(A_PLUS + 2 * i, L.PLUS[i])
     for k in range(6):

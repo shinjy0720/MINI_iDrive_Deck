@@ -27,11 +27,15 @@ const unsigned M_BAR = 217, M_SWATCH = 220, M_OUTLINE = 226;
 const unsigned M_HEX = 240, M_RGB = 241, M_CAP_TOGGLE = 243, M_VALUE = 244;
 // 동작
 const unsigned A_SET = 30, A_MINUS = 40, A_SLOT = 50, A_RESET = 60, A_APPLY = 61;
+const unsigned A_TOUCH = 100, kCells = 52;   // 막대 위치 터치: A_TOUCH + 채널*52 + 칸, 값 = 칸*5
 
 unsigned level(unsigned v) { return (v + 25) / 51; }
 }
 
+template <unsigned N> struct TouchReg;
+
 class MINIAmbient : public bmw::PluginApp {
+    template <unsigned N> friend struct TouchReg;
     unsigned char colour_[2][6][3];
     unsigned set_, slot_;
 
@@ -94,6 +98,11 @@ class MINIAmbient : public bmw::PluginApp {
         cur()[Ch] = static_cast<unsigned char>(v < 0 ? 0 : v > 255 ? 255 : v);
         save(); draw(); return true;
     }
+    void regTouch(bmw::Delegate<bool, const bmw::Parcel&>& a);
+    template <unsigned I> bool touch(const bmw::Parcel&) {
+        cur()[I / kCells] = static_cast<unsigned char>(I % kCells * 5 > 255 ? 255 : I % kCells * 5);
+        save(); draw(); return true;
+    }
     bool reset(const bmw::Parcel&) {
         memcpy(cur(), kDefaults[set_][slot_], 3);
         save(); draw(ko::pick("Restored factory colour", "순정 색으로 되돌림")); return true;
@@ -128,11 +137,24 @@ public:
         ON(A_SLOT + 3, pickSlot<3>); ON(A_SLOT + 4, pickSlot<4>); ON(A_SLOT + 5, pickSlot<5>);
         ON(A_RESET, reset); ON(A_APPLY, apply);
 #undef ON
+        regTouch(a);
         load();
         draw();
         return true;
     }
 };
+
+// 막대 칸 156개 처리기 등록(칸마다 따로 — iDrive 는 어느 버튼인지 동작 번호로만 알려 줌)
+template <unsigned N> struct TouchReg {
+    static void go(MINIAmbient* app, bmw::Delegate<bool, const bmw::Parcel&>& a) {
+        TouchReg<N - 1>::go(app, a);
+        a.m_exec = &bmw::Delegate<bool, const bmw::Parcel&>::execImpl<MINIAmbient, &MINIAmbient::touch<N - 1> >;
+        app->addHandler(A_TOUCH + N - 1, a);
+    }
+};
+template <> struct TouchReg<0> { static void go(MINIAmbient*, bmw::Delegate<bool, const bmw::Parcel&>&) {} };
+
+void MINIAmbient::regTouch(bmw::Delegate<bool, const bmw::Parcel&>& a) { TouchReg<3 * kCells>::go(this, a); }
 
 extern "C" {
 PluginAppInfo pluginAppInfo = {1, "MINIAmbient", "owner-development", 1, create_app<MINIAmbient>, destroy_app};

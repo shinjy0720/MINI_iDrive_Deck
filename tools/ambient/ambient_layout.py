@@ -25,6 +25,12 @@ CAP_TOGGLE = (880, 18, 330, 40)
 HEX_BOX = (RING_CX - 74, RING_CY - 40, 160, 40)
 RGB_BOX = (RING_CX - 82, RING_CY + 4, 176, 36)
 BAR_STEPS = 51                    # 0..255 를 5 단위
+# 막대 위치 터치(터치 전용, 컨트롤러는 건너뜀): 줄마다 52칸, 칸 k = 값 k*5. 끝 칸은 막대 밖 10px 까지.
+def touch_cells(i):
+    tx, _, tw, _ = TRACK[i]; y = CH_Y[i]
+    edges = [tx + round(k * tw / (BAR_STEPS + 1)) for k in range(BAR_STEPS + 2)]
+    edges[0] -= 10; edges[-1] += 10
+    return [(edges[k], y, edges[k + 1] - edges[k], 52) for k in range(BAR_STEPS + 1)]
 
 # 순정 12색 = 라운지 6(MID·GREEN) + 스포츠 6(SPORT), 천장 토글(BMW 2021 보도자료). 칸별 RGB 는 공개 안 됨 → 추정값, BDC 읽기로 바꿀 것.
 DEFAULTS = [[(0, 200, 200), (0, 120, 150), (30, 90, 255), (220, 235, 255), (140, 80, 255), (40, 210, 120)],
