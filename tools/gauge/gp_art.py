@@ -38,11 +38,12 @@ def font(path, size):
 
 
 def pal(theme):
+    # 칸·버튼 속도 투명(사용자 12/19 — MINI 테마 바탕과 상관없이 전부 비침). 테두리·글자 색만 테마별.
     if theme == "white":
-        return dict(tile=(58, 61, 67, 240), edge=(150, 154, 162, 255), ink=(245, 245, 247, 255), sub=(200, 204, 210, 255),
-                    seg=(96, 100, 108, 255), btn=(40, 42, 47, 245))
-    return dict(tile=(28, 29, 32, 240), edge=(70, 72, 78, 255), ink=(240, 240, 242, 255), sub=(168, 172, 178, 255),
-                seg=(60, 62, 68, 255), btn=(42, 44, 49, 245))
+        return dict(tile=(0, 0, 0, 0), edge=(150, 154, 162, 255), ink=(245, 245, 247, 255), sub=(200, 204, 210, 255),
+                    seg=(96, 100, 108, 255), btn=(0, 0, 0, 0))
+    return dict(tile=(0, 0, 0, 0), edge=(70, 72, 78, 255), ink=(240, 240, 242, 255), sub=(222, 226, 232, 255),
+                seg=(60, 62, 68, 255), btn=(0, 0, 0, 0))
 
 
 def canvas(w, h):
@@ -456,7 +457,8 @@ APPS = {"BoostDeck": boost_images, "ShiftDeck": shift_images, "LaunchDeck": laun
 
 
 def main():
-    for theme in ("white", "black"):
+    # 테마 하나(사용자 12/19 — 칸까지 투명이라 화이트/블랙을 나눌 필요 없음). 글자 흰색·어두운 테두리 = 예전 블랙 계열.
+    for theme in ("black",):
         d = OUT / theme; d.mkdir(parents=True, exist_ok=True)
         for app, fn in APPS.items():
             imgs = fn(theme)

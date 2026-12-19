@@ -3,7 +3,7 @@
 """
 만든 한글판 패키지(zip) 점검 — CI 에서 릴리스 전에 돌림. 표준 라이브러리만.
 
-  python3 tools/gauge/check.py dist/MINI-iDrive-Gauges-KO.zip dist/MINI-iDrive-Gauges-KO-Black.zip
+  python3 tools/gauge/check.py dist/MINI-iDrive-Gauges-KO.zip
 
 - 화면 XML 의 모든 action / model / imageModel / previewModel / textModel 이 정의돼 있는지
 - imageIdModel 이 가리키는 그림이 이미지 묶음에 있는지

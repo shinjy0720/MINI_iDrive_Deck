@@ -6,7 +6,7 @@ iDrive 게이지 릴리스 빌더 (CI용).
 원작(inotbarnacle/ID6_apps_prerelease) 릴리스 zip 들을 한 곳에 풀어둔 트리(--src)에서:
   - EN: 설치 가능한 모든 앱(매니페스트 있는 폴더) → MINI-iDrive-ID6Apps-EN.zip (무변경)
   - KO: translations.json 에 있는 앱 4종(실시간·변속·런치·고장 코드)을 MINI GP 스타일 한글판으로
-        화이트 → MINI-iDrive-Gauges-KO.zip, 블랙 → MINI-iDrive-Gauges-KO-Black.zip
+        투명 테마 하나 → MINI-iDrive-Gauges-KO.zip (12/19 부터 화이트/블랙 구분 없음)
         · 화면 XML: gp_xml.py 로 구조 변경(화면 버튼·MINI 목록·설정 정리) 뒤 translations.json 으로 글자 한글화
         · 이미지: 원작 묶음 위에 art/<테마>/<앱>.zip(gp_art.py 로 만든 PNG)을 덮어씀
         · _defaults/: 설치 때 차에 설정 파일이 없을 때만 써 주는 MINI 기본값(bar·km/h·°C, MINI 게이지 배치, 6,500 RPM, 0–100)
@@ -177,10 +177,9 @@ def main():
     write_sums(en)
     zipdir(en, out / "MINI-iDrive-ID6Apps-EN.zip")
 
-    # ---- KO: 4종 MINI GP 한글판, 화이트 / 블랙 ----
+    # ---- KO: 4종 MINI GP 한글판, 바탕·칸 투명 테마 하나 ----
     built = []
-    for theme, zip_name, label in (("white", "MINI-iDrive-Gauges-KO.zip", "화이트"),
-                                   ("black", "MINI-iDrive-Gauges-KO-Black.zip", "블랙")):
+    for theme, zip_name, label in (("black", "MINI-iDrive-Gauges-KO.zip", "투명"),):
         ko = out / ("_ko_" + theme)
         if ko.exists():
             shutil.rmtree(ko)
@@ -208,7 +207,7 @@ def main():
 
     for sub in [en] + built:
         shutil.rmtree(sub)
-    print("완료: EN %d앱, KO %d앱 × 화이트/블랙 → %s" % (len(apps), len(picked), out))
+    print("완료: EN %d앱, KO %d앱 (투명 테마) → %s" % (len(apps), len(picked), out))
 
 
 if __name__ == "__main__":

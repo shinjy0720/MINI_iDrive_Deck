@@ -9,20 +9,20 @@ BMW/MINI NBT Evo iDrive 센터 화면용 게이지 앱(ID6 Apps)의 **MINI GP �
 - 런치/가속 타이머 (LaunchDeck)
 - 엔진 고장 코드 (EngineCodes)
 
-테마는 화이트(실버) / 블랙(카본) 두 가지 — 릴리스 파일 `MINI-iDrive-Gauges-KO.zip`(화이트), `MINI-iDrive-Gauges-KO-Black.zip`(블랙).
+화면 바탕과 칸 안은 투명이라 iDrive 테마 바탕이 그대로 비칩니다(테마 하나) — 릴리스 파일 `MINI-iDrive-Gauges-KO.zip`.
 `MINI-iDrive-ID6Apps-EN.zip` 은 원작 전체(영문, 무변경).
 
-## 화면 (gauge-v13, 값은 예시 — 앱 바탕은 투명이라 iDrive 테마 바탕이 보임)
+## 화면 (gauge-v14, 값은 예시 — 바탕·칸 투명이라 iDrive 테마 바탕이 비침)
 
-| | 화이트 | 블랙 |
-|---|---|---|
-| 실시간 게이지 — 막대 | ![](docs/screenshots/white-boost-bars.png) | ![](docs/screenshots/black-boost-bars.png) |
-| 실시간 게이지 — 원형 | ![](docs/screenshots/white-boost-dials.png) | ![](docs/screenshots/black-boost-dials.png) |
-| 변속 게이지 | ![](docs/screenshots/white-shift.png) | ![](docs/screenshots/black-shift.png) |
-| 변속 게이지 — 변속 알림 | ![](docs/screenshots/white-shift-alert.png) | ![](docs/screenshots/black-shift-alert.png) |
-| 런치/가속 타이머 — 준비 | ![](docs/screenshots/white-launch-ready.png) | ![](docs/screenshots/black-launch-ready.png) |
-| 런치/가속 타이머 — 신기록 | ![](docs/screenshots/white-launch-best.png) | ![](docs/screenshots/black-launch-best.png) |
-| 엔진 고장 코드 | ![](docs/screenshots/white-codes.png) | ![](docs/screenshots/black-codes.png) |
+| 화면 | |
+|---|---|
+| 실시간 게이지 — 막대 | ![](docs/screenshots/boost-bars.png) |
+| 실시간 게이지 — 원형 | ![](docs/screenshots/boost-dials.png) |
+| 변속 게이지 | ![](docs/screenshots/shift.png) |
+| 변속 게이지 — 변속 알림 | ![](docs/screenshots/shift-alert.png) |
+| 런치/가속 타이머 — 준비 | ![](docs/screenshots/launch-ready.png) |
+| 런치/가속 타이머 — 신기록 | ![](docs/screenshots/launch-best.png) |
+| 엔진 고장 코드 | ![](docs/screenshots/codes.png) |
 
 사진은 `tools/gauge/preview.py` 가 릴리스 패키지의 실제 화면 XML·그림으로 만든 것(제목줄·글자는 iDrive 를 흉내 냄).
 
