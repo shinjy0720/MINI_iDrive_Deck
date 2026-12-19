@@ -112,15 +112,22 @@ enum { NUMERIC_RADIX_SIZE = 32 };
 
 /* Use libc's conversion/rounding without changing the HMI's global locale.
    A bounded snapshot also supports multibyte decimal separators. */
+/* MINI (12/20 실차): 한글판 .so 는 QNX 헤더 없이 빌드해서 struct lconv 를 C 표준 순서(decimal_point 맨 앞)로 적어 뒀는데,
+   QNX(Dinkumware) libc 의 lconv 는 통화 칸이 앞에 와서 엉뚱한 칸(빈 글자)을 읽었다 → numeric_radix 실패 → 컬렉터 패킷 전부
+   '해석 실패'(게이지 '--'). 구조체에 기대지 않고 strtod 가 무엇을 소수점으로 읽는지 직접 시험해 정한다. */
 static int numeric_radix(char radix[NUMERIC_RADIX_SIZE]) {
-    const struct lconv *locale=localeconv();
-    const char *point=locale ? locale->decimal_point : NULL;
-    size_t n=0;
-    if (!point) return 0;
-    while (point[n] && n+1<NUMERIC_RADIX_SIZE) { radix[n]=point[n]; ++n; }
-    if (!n || point[n]) return 0;
-    radix[n]=0;
-    return 1;
+    static const char *const tries[] = {".", ","};
+    for (unsigned i = 0; i < sizeof tries / sizeof tries[0]; ++i) {
+        char probe[8] = "1", *end;
+        strcat(probe, tries[i]);
+        strcat(probe, "5");
+        double v = strtod(probe, &end);
+        if (*end == 0 && v > 1.25 && v < 1.75) {
+            strcpy(radix, tries[i]);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static int fixed_decimal(double value, const char *radix, char *out, size_t size) {
