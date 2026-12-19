@@ -89,6 +89,30 @@ def copy_app(appdir: Path, dest_app: Path, mapping=None, theme=None):
         if not so.is_file():
             raise SystemExit("한글판 프로그램이 없습니다: %s (먼저 bash native/build.sh)" % so)
         shutil.copyfile(so, dest_app / ("lib" + name + ".so"))
+        for w in dest_app.iterdir():
+            if w.is_file() and w.name.endswith("-qnx"):
+                aa_most(w)
+
+
+# 원작 컬렉터(MIT)는 안드로이드 오토(NbtAad)가 깔려 있으면 --transport most 를 무시하고 HSFZ 로 고정한다(native_android_auto_installed).
+# MINI 는 헤드유닛 쪽 HSFZ 로 DME 에 닿지 않아(실차 12/19: 6801 거절, MOST 로만 값) 안드오토 차에서 게이지가 '--'.
+# → 그 세 경로 글자를 같은 길이의 없는 경로로 바꿔 MOST 를 쓰게 한다. 다시 HSFZ 로 고정하려면 차에 /var/opt/hmi/data/ID5/MINIDeck.aahsfz 를 만든다.
+AA_PATHS = (b"/opt/aa/nbt-aad\0", b"/opt/hmi/ID5/data/ro/Plugins/NbtAad/NbtAad.manifest\0",
+            b"/var/opt/hmi/data/ID5/Plugins/NbtAad/NbtAad.manifest\0")
+AA_SWITCH = b"/var/opt/hmi/data/ID5/MINIDeck.aahsfz"
+
+
+def aa_most(path: Path):
+    data = path.read_bytes()
+    if AA_PATHS[0] not in data:
+        return
+    for old in AA_PATHS:
+        if data.count(old) != 1:
+            raise SystemExit("컬렉터 안드오토 경로가 예상과 다름: %s %r" % (path, old))
+        new = (AA_SWITCH if len(AA_SWITCH) < len(old) else b"/tmp/.mdk-aahs")[:len(old) - 1]
+        data = data.replace(old, new + b"\0" * (len(old) - len(new)))
+    path.write_bytes(data)
+    print("  안드오토 고정 해제(MOST 허용):", path.name)
 
 
 # 한글판 프로그램이 안 쓰는 원작 그림(차 강조색 팔레트 1~16 — 막대·세로·원형)은 빼서 이미지 묶음을 가볍게
