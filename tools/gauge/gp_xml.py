@@ -135,7 +135,11 @@ def boost(xml_text):
     actions = {"설정": sid, "게이지 구성": 500, "막대": 2060, "원형": 2061}
     y0, y1 = A.BOOST_BTN_Y
     for k, (x0, x1, text, _) in enumerate(A.BOOST_BUTTONS):
-        _button(comps, 600 + k, actions[text], 66, x0 + 24, y0 + 13, x1 - x0, y1 - y0)
+        b = _button(comps, 600 + k, actions[text], 66, x0 + 24, y0 + 13, x1 - x0, y1 - y0)
+        if text == "설정":
+            # 실차 12/20 00:48: 묶음 동작으로도 미리 보기가 남음 → 사용자 요청 "iDrive 토글로는 선택 안 되게, 터치로만".
+            # 속성 2(선택 가능)=false: 컨트롤러 초점이 건너뛰어 미리 보기가 안 뜸. 터치로 열리는지는 실차 확인.
+            ET.SubElement(b.find("properties"), "property", id="2", value="false")
     # 막대/원형 선택은 원작의 '게이지 스타일' 설정 동작을 그대로 쓰되, 고른 뒤 게이지 화면으로 돌아오게
     for cid in ("2060", "2061"):
         comb = _by_id(app.find("actions"), cid)
