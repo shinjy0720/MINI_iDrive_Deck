@@ -51,6 +51,10 @@ def check_app(z, app):
     main = next(st for st in a.iter("hmiState") if st.get("id") == ("101" if app == "EngineCodes" else "100"))
     comps = main.find("components")
     have = {b.get("action") for b in comps.findall("button")} if comps is not None else set()
+    # 묶음 동작(combinedAction)은 안의 hmiAction 목적지로도 센다 — '설정' 버튼은 묶음으로 520 을 연다(미리 보기 없애기, 12/20)
+    for comb in a.find("actions").iter("combinedAction"):
+        if comb.get("id") in have:
+            have |= {h.get("target") for h in comb.iter("hmiAction")}
     if SCREEN_BUTTONS[app] - have:
         bad.append(f"화면 버튼 없음: 동작 {sorted(SCREEN_BUTTONS[app] - have)}")
     if len(images_zip) > LIMIT.get(app, 2_000_000):
