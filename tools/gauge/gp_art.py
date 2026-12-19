@@ -220,8 +220,9 @@ def name_image(text, w, h, size):
 def boost_images(theme):
     p = pal(theme); out = {}
     out[56300] = png(boost_background(theme))
-    bars = {s: png(boost_bar(s, 32, (240, 12), p), 8) for s in range(33)}
-    vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True), 8) for s in range(21)}
+    # 실차 12/20: 8색으로 줄이면 빨강이 든 칸은 막대 끝 부드러운 픽셀이 붉게 잡혀(빈 칸만 회색) 끝 색이 제각각 → 색 줄이지 않음
+    bars = {s: png(boost_bar(s, 32, (240, 12), p)) for s in range(33)}
+    vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True)) for s in range(21)}
     dials = {s: png(boost_dial(s, 12, p), 16) for s in range(13)}   # 8색 이상이어야 흰 바늘이 남음
     # 한글판 프로그램은 팔레트 0 만 씀(차 강조색 무시) → 한 벌만
     for s in range(33): out[55000 + s] = bars[s]
