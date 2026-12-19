@@ -233,6 +233,7 @@ public:
 
 bool BoostDeck::onInit() {
     shutdown();
+    bd_engine_scale();   // MINI: the engine the app set (3-cylinder / B46 / B48)
     resetDisplay();
     loadAssignments();
     struct sockaddr_in a;

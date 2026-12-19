@@ -40,6 +40,7 @@ int bd_is_pressure(unsigned i);
 double bd_display_selected(unsigned i, double value, unsigned selection);
 const char *bd_unit_selected(unsigned i, unsigned selection);
 double bd_display_value(unsigned i, double value, int metric);
+void bd_engine_scale(void); /* MINI: bar ranges by the engine the app set (MINIDeck.engine) */
 int bd_bar(unsigned i, double value); /* normalized 0..1000, independent of units */
 const char *bd_unit(unsigned i, int metric);
 #ifdef __cplusplus

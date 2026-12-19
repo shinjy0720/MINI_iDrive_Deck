@@ -253,11 +253,26 @@ int bd_is_fresh(const bd_frame *f, unsigned i, uint64_t elapsed) {
 
 enum signal_unit { NUMBER, PRESSURE_PSI, PRESSURE_BAR, PRESSURE_KPA, DEGREES,
                    TEMPERATURE, PERCENT, VOLTS, RPM, SPEED, MASS_FLOW, FUEL_FLOW };
-static const struct { const char *name; double lo, hi; enum signal_unit unit; } signals[] = {
+static struct { const char *name; double lo, hi; enum signal_unit unit; } signals[] = {  /* MINI: hi set per engine (bd_engine_scale) */
 #define SIGNAL(id, name, lo, hi, unit, wide, narrow) {name, lo, hi, unit},
 #include "boost_signals.def"
 #undef SIGNAL
 };
+
+/* MINI (12/19): the engine the app set (/var/opt/hmi/data/ID5/MINIDeck.engine: b38 / b46 / b48) sets the bar ranges.
+ * Boost full scale a bit above each engine's peak (3-cylinder 1.5 bar, B46 1.7 bar, B48 2.1 bar); RPM 7,000 on all three. */
+void bd_engine_scale(void) {
+    char e[4] = {0};
+    FILE *f = fopen("/var/opt/hmi/data/ID5/MINIDeck.engine", "rb");
+    if (!f) return;
+    size_t n = fread(e, 1, 3, f);
+    fclose(f);
+    if (n < 3 || e[0] != 'b') return;
+    double boost = e[1] == '3' ? 22 : e[1] == '4' && e[2] == '6' ? 25 : e[1] == '4' && e[2] == '8' ? 30 : 0;
+    if (boost <= 0) return;
+    signals[BD_BOOST].hi = boost;   /* psi */
+    signals[BD_RPM].hi = 7000;
+}
 
 const char *bd_name(unsigned i) { return i < BD_COUNT ? signals[i].name : ""; }
 
