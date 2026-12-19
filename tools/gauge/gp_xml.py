@@ -133,6 +133,10 @@ def boost(xml_text):
     # 설정: DCT·게이지 스타일·게이지 구성 줄 빼기
     settings = _state(app, 520)
     _remove(settings, lambda c: c.tag == "button" and c.get("id") in BOOST_SETTINGS_DROP)
+    # 실차 12/19 23:39: '설정'에 초점만 가도 iDrive 가 설정 목록(부모 100 의 하위 상태)을 오른쪽 칸(x≈880~)에 게이지 위로 미리 보여
+    # 오른쪽 칸·글자가 비쳐 겹침. 목록 상태 안의 그림은 목록 위로 그려져(gauge-v15 검은 상자) 불투명 바탕은 못 깖
+    # → 설정을 하위 상태가 아닌 독립 상태로(parentId 없음): 전체 화면으로 열리게. 뒤로 가기는 iDrive 기록대로 게이지로.
+    settings.attrib.pop("parentId", None)
     # 게이지 선택 목록(510~518): MINI 에서 안 나오는 신호 빼기
     for sid in range(510, 519):
         st = _state(app, sid)
