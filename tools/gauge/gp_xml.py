@@ -292,4 +292,51 @@ def codes(xml_text):
     return _dump(root)
 
 
-BUILDERS = {"BoostDeck": boost, "ShiftDeck": shift, "LaunchDeck": launch, "EngineCodes": codes}
+# ------------------------------------------------------------------------- 설정·확인 화면 덮개
+# 실차 12/19: 설정 목록(부모가 있는 상태)을 열면 iDrive 가 목록을 게이지 화면 위에 얹어 그려 칸·글자가 비쳐 겹침
+# (옵션 메뉴·화면 버튼 어느 쪽으로 열어도). 앱 바탕은 투명이라 → 큰 그림이 없는 하위 상태마다 맨 앞(맨 뒤에 그림)에
+# 화면 전체를 덮는 어두운 그림 하나를 깐다. 게이지 화면(큰 바탕 그림이 있는 상태)은 그대로 투명.
+COVER_MODEL, COVER_IMAGE = 9990, 54990
+
+
+def _big_image(st):
+    comps = st.find("components")
+    for im in (comps if comps is not None else []):
+        if im.tag == "image":
+            pr = {q.get("id"): q.get("value") for q in im.iter("property")}
+            if int(pr.get("10", "0")) >= 300:
+                return True
+    return False
+
+
+def cover_sub_states(xml_text):
+    root = ET.fromstring(xml_text)
+    app = root.find("pluginApp")
+    used = {e.get("id") for e in app.iter() if e.get("id")}
+    n = 0
+    for st in app.iter("hmiState"):
+        if not st.get("parentId") or _big_image(st):
+            continue
+        comps = st.find("components")
+        if comps is None:
+            comps = ET.SubElement(st, "components")
+        cid = 9900 + n
+        while str(cid) in used: cid += 1
+        used.add(str(cid))
+        im = ET.Element("image", id=str(cid), model=str(COVER_MODEL))
+        ET.SubElement(im, "properties")
+        _props(im, x=0, y=0, w=1280, h=480)
+        _image_props(im)
+        comps.insert(0, im)
+        n += 1
+    if n:
+        _new_image_model(app, COVER_MODEL, COVER_IMAGE)
+    return _dump(root)
+
+
+def _with_cover(fn):
+    return lambda xml_text: cover_sub_states(fn(xml_text))
+
+
+BUILDERS = {k: _with_cover(v) for k, v in
+            {"BoostDeck": boost, "ShiftDeck": shift, "LaunchDeck": launch, "EngineCodes": codes}.items()}

@@ -456,12 +456,18 @@ def codes_images(theme):
 APPS = {"BoostDeck": boost_images, "ShiftDeck": shift_images, "LaunchDeck": launch_images, "EngineCodes": codes_images}
 
 
+def cover():
+    """설정 목록 뒤를 가리는 화면 전체 어두운 판(순정 스포츠 테마 차콜과 비슷, 살짝 비침)."""
+    return Image.new("RGBA", (1280, 480), (24, 24, 27, 244))
+
+
 def main():
     # 테마 하나(사용자 12/19 — 칸까지 투명이라 화이트/블랙을 나눌 필요 없음). 글자 흰색·어두운 테두리 = 예전 블랙 계열.
     for theme in ("black",):
         d = OUT / theme; d.mkdir(parents=True, exist_ok=True)
         for app, fn in APPS.items():
             imgs = fn(theme)
+            imgs[54990] = png(cover())   # 설정·확인 화면 덮개(gp_xml.COVER_IMAGE) — 뒤 게이지가 비쳐 겹치지 않게
             z = d / (app + ".zip")
             with ZipFile(z, "w", ZIP_DEFLATED) as zf:
                 for ident in sorted(imgs):
