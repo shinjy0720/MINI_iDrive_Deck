@@ -338,5 +338,6 @@ def _with_cover(fn):
     return lambda xml_text: cover_sub_states(fn(xml_text))
 
 
-BUILDERS = {k: _with_cover(v) for k, v in
-            {"BoostDeck": boost, "ShiftDeck": shift, "LaunchDeck": launch, "EngineCodes": codes}.items()}
+# 실차 12/19 14:35 (gauge-v15): iDrive ID6 는 하위 목록 상태를 화면 오른쪽 칸(x≈880~)에 띄우고 앞 화면은 그대로 둔다.
+# 덮개 그림은 그 칸 안에 목록보다 위로 그려져 목록이 가려지고 검은 상자만 보였음 → 덮개는 쓰지 않음(cover_sub_states 는 남겨 둠).
+BUILDERS = {"BoostDeck": boost, "ShiftDeck": shift, "LaunchDeck": launch, "EngineCodes": codes}

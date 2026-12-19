@@ -467,7 +467,6 @@ def main():
         d = OUT / theme; d.mkdir(parents=True, exist_ok=True)
         for app, fn in APPS.items():
             imgs = fn(theme)
-            imgs[54990] = png(cover())   # 설정·확인 화면 덮개(gp_xml.COVER_IMAGE) — 뒤 게이지가 비쳐 겹치지 않게
             z = d / (app + ".zip")
             with ZipFile(z, "w", ZIP_DEFLATED) as zf:
                 for ident in sorted(imgs):
