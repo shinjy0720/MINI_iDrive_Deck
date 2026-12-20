@@ -45,6 +45,10 @@ def check_app(z, app):
     acts = {e.get("id") for e in a.find("actions").iter() if e.get("id")}
     models = {m.get("id"): m for m in a.find("models")}
     images_zip = z.read(f"{app}/{image_db_name(z, app)}")
+    # 실차 12/20: 엠비언트 그림 묶음(zip)이 1045 kB 일 때 그림이 하나도 안 나왔고, 373 kB(+파일 이름 바꿈)로 줄이자 나옴.
+    # 한글 ShiftDeck 은 621 kB 로 잘 나옴 → 한계는 그 사이 어딘가. 넉넉히 800 kB 에서 멈춤.
+    if len(images_zip) > 800 * 1024:
+        bad.append(f"그림 묶음이 {len(images_zip) // 1024} kB — 800 kB 넘으면 실차에서 그림이 하나도 안 나올 수 있음(1045 kB 실패 확인)")
     with ZipFile(io.BytesIO(images_zip)) as iz:
         imgs = {n[:-4] for n in iz.namelist()}
         # 실차 12/20: 그림이 나오는 앱은 모두 55000~65535. 70000 대·20000 대는 그림이 하나도 안 나옴(글자만)
