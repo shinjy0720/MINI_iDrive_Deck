@@ -20,9 +20,8 @@ SWATCH = [(60 + k * 108, 350, SW_W, SW_H) for k in range(6)]
 OUTLINE = [(x - 3, y - 3, SW_W + 6, SW_H + 6) for x, y, _, _ in SWATCH]
 RESET = (780, 348, 190, 56)
 APPLY = (990, 348, 190, 56)
-CAP_TOGGLE = (880, 18, 330, 40)
-HEX_BOX = (RING_CX - 74, RING_CY - 40, 160, 40)
-RGB_BOX = (RING_CX - 82, RING_CY + 4, 176, 36)
+CAP_TOGGLE = (640, 16, 590, 44)
+HEX_BOX = (RING_CX - 78, RING_CY - 22, 170, 44)
 BAR_STEPS = 51                    # 0..255 를 5 단위
 # 막대 위치 터치(터치 전용, 컨트롤러는 건너뜀): 줄마다 52칸, 칸 k = 값 k*5. 끝 칸은 막대 밖 10px 까지.
 def touch_cells(i):
@@ -36,12 +35,13 @@ DEFAULTS = [[(0, 200, 200), (0, 120, 150), (30, 90, 255), (220, 235, 255), (140,
             [(255, 20, 20), (255, 110, 0), (255, 170, 30), (255, 30, 140), (255, 255, 255), (200, 0, 60)]]
 
 # 그림 번호
-IMG_BG, IMG_CLEAR, IMG_OUTLINE = 70000, 70001, 70002
-IMG_SET_TEXT = 70010              # +2*묶음 (+0 흰 글자, +1 검은 글자)
-IMG_APPLY_TEXT = 70014            # +0 흰, +1 검은
-IMG_RING, IMG_SET_FILL, IMG_APPLY_FILL, IMG_LINE = 70100, 70400, 70700, 71000   # +색 번호(0..215)
-IMG_BAR = 71300                   # +채널*64+단계
-IMG_SWATCH = 71500                # +묶음*6+칸
+# iDrive 그림 번호는 16비트(65535 까지) — 실차 12/20: 70000 대로 했더니 그림이 하나도 안 나옴(글자만). 20000 대로.
+IMG_BG, IMG_CLEAR, IMG_OUTLINE = 20000, 20001, 20002
+IMG_SET_TEXT = 20010              # +2*묶음 (+0 흰 글자, +1 검은 글자)
+IMG_APPLY_TEXT = 20014            # +0 흰, +1 검은
+IMG_RING, IMG_SET_FILL, IMG_APPLY_FILL, IMG_LINE = 20100, 20400, 20700, 21000   # +색 번호(0..215)
+IMG_BAR = 21300                   # +채널*64+단계
+IMG_SWATCH = 21500                # +묶음*6+칸
 
 
 def qindex(rgb):

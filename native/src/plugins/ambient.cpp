@@ -18,13 +18,14 @@ const unsigned char kDefaults[2][6][3] = {
 const char* const kSetName[2] = {"라운지", "스포츠"};
 const char* const kSetKey[2] = {"lounge", "sport"};
 // 그림
-const unsigned IMG_CLEAR = 70001, IMG_OUTLINE = 70002, IMG_SET_TEXT = 70010, IMG_APPLY_TEXT = 70014;
-const unsigned IMG_RING = 70100, IMG_SET_FILL = 70400, IMG_APPLY_FILL = 70700, IMG_LINE = 71000;
-const unsigned IMG_BAR = 71300, IMG_SWATCH = 71500;
+// 16비트 번호(65535 까지) — tools/ambient/ambient_layout.py 와 같음
+const unsigned IMG_CLEAR = 20001, IMG_OUTLINE = 20002, IMG_SET_TEXT = 20010, IMG_APPLY_TEXT = 20014;
+const unsigned IMG_RING = 20100, IMG_SET_FILL = 20400, IMG_APPLY_FILL = 20700, IMG_LINE = 21000;
+const unsigned IMG_BAR = 21300, IMG_SWATCH = 21500;
 // 모델
 const unsigned M_LINE = 65300, M_SET_FILL = 210, M_SET_TEXT = 212, M_APPLY_FILL = 214, M_APPLY_TEXT = 215, M_RING = 216;
 const unsigned M_BAR = 217, M_SWATCH = 220, M_OUTLINE = 226;
-const unsigned M_HEX = 240, M_RGB = 241, M_CAP_TOGGLE = 243, M_VALUE = 244;
+const unsigned M_HEX = 240, M_CAP_TOGGLE = 243, M_VALUE = 244;
 // 동작
 const unsigned A_SET = 30, A_MINUS = 40, A_SLOT = 50, A_RESET = 60, A_APPLY = 61;
 const unsigned A_TOUCH = 100, kCells = 52;   // 막대 위치 터치: A_TOUCH + 채널*52 + 칸, 값 = 칸*5
@@ -89,8 +90,6 @@ class MINIAmbient : public bmw::PluginApp {
         }
         snprintf(t, sizeof t, "#%02X%02X%02X", c[0], c[1], c[2]);
         ko::text(this, M_HEX, t);
-        snprintf(t, sizeof t, ko::pick("%u, %u, %u", "%u · %u · %u"), c[0], c[1], c[2]);
-        ko::text(this, M_RGB, t);
         caption(status);
     }
     template <unsigned S> bool pickSet(const bmw::Parcel&) { set_ = S; slot_ = 0; commit(); return true; }

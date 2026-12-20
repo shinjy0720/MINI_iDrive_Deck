@@ -37,7 +37,7 @@ MANIFEST = """<?xml version='1.0' encoding='utf-8'?>
 M_BG, M_CLEAR = 200, 201
 M_SET_FILL, M_SET_TEXT, M_APPLY_FILL, M_APPLY_TEXT, M_RING = 210, 212, 214, 215, 216
 M_BAR, M_SWATCH, M_OUTLINE = 217, 220, 226
-M_HEX, M_RGB, M_CAP_TOGGLE, M_VALUE = 240, 241, 243, 244
+M_HEX, M_CAP_TOGGLE, M_VALUE = 240, 243, 244
 # 동작 번호
 A_SET, A_MINUS, A_PLUS, A_SLOT, A_RESET, A_APPLY = 30, 40, 41, 50, 60, 61
 A_TOUCH = 100                     # +채널*52+칸
@@ -81,7 +81,7 @@ def xml():
         img(M_BAR + i, L.IMG_BAR + i * 64 + (L.DEFAULTS[0][0][i] + 2) // 5)
     for k in range(6):
         img(M_SWATCH + k, L.IMG_SWATCH + k); img(M_OUTLINE + k, L.IMG_OUTLINE if k == 0 else L.IMG_CLEAR)
-    for m in [M_HEX, M_RGB, M_CAP_TOGGLE] + [M_VALUE + i for i in range(3)]:
+    for m in [M_HEX, M_CAP_TOGGLE] + [M_VALUE + i for i in range(3)]:
         ET.SubElement(models, "raDataModel", id=str(m), modelType="Richtext")
 
     states = ET.SubElement(app, "hmiStates")
@@ -111,7 +111,7 @@ def xml():
         image(M_OUTLINE + k, L.OUTLINE[k]); image(M_SWATCH + k, L.SWATCH[k])
     image(M_APPLY_FILL, L.APPLY); image(M_APPLY_TEXT, L.APPLY)
     label(M_CAP_TOGGLE, L.CAP_TOGGLE)
-    label(M_HEX, L.HEX_BOX); label(M_RGB, L.RGB_BOX)
+    label(M_HEX, L.HEX_BOX)
     for i in range(3):
         label(M_VALUE + i, L.VALUE[i])
     # 버튼(컨트롤러 순서: 위 → 아래, 왼 → 오른)
