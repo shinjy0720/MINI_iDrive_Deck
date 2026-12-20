@@ -6,6 +6,8 @@
  *
  *   ambient-bdc-qnx                       기본 목록(BDC 40: 식별·3000-3FFF 코딩·D000-DFFF 상태, 헤드유닛 63: 식별·3000-3FFF)
  *   ambient-bdc-qnx 40 3000 3fff [..]     <제어기> <처음> <끝> (16진) 묶음을 여럿
+ *   ambient-bdc-qnx watch [초] [키]       천장 토글 시험: MOST FBlock(기본 C0.0A — 공개 기록상 앰비언트 색 CD0)의 기능(000-0FF, C00-DFF)을 한 번 훑고,
+ *                                          CD0 을 0.3초마다 물어 바뀐 값을 시각(ms)과 함께 적음. MOST 등록 목록의 C0.xx 도 적음.
  *
  * 출력(표준 출력, 한 줄씩): "40 3000 (12): 01 02 ..", "40 3001 refused 33", "range ..", "… N asked", 끝에 "bdc read: done".
  * 7f 22 31(그런 번호 없음)은 적지 않는다. 한 제어기가 12번 연속 답이 없으면 그 범위 나머지는 건너뛴다. 전체 45분 넘으면 멈춘다. */
@@ -16,6 +18,9 @@
 #include <unistd.h>
 #include <time.h>
 #include "most_link.h"
+#include "dsi_abi.h"
+#include "dsi_client.h"
+#include <pthread.h>
 
 static void out(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void out(const char *fmt, ...)
@@ -48,12 +53,122 @@ static const struct range defaults[] = {
     { 0x63, 0x3000, 0x3FFF },   /* 헤드유닛 코딩(메뉴·모드 연결) */
 };
 
+/* ---- watch: 천장 토글 시험 (MOST 상태 기록, 읽기만: Get 만 보냄) ---- */
+static unsigned now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (unsigned)t.tv_sec * 1000u + (unsigned)(t.tv_nsec / 1000000);
+}
+static unsigned w_t0;
+static volatile int w_client, w_target, w_stop;
+static uint8_t w_fb = 0xC0, w_inst = 0x0A;
+static uint8_t w_last[4096][24];
+static uint8_t w_lastn[4096];
+static unsigned w_seen[4096];
+static void wh_connected(void *u) { (void)u; }
+static void wh_disconnected(void *u) { (void)u; out("%7u ms: MOST disconnected", now_ms() - w_t0); w_stop = 1; }
+static void wh_client(void *u, uint32_t c, uint16_t d) { (void)u; (void)c; (void)d; w_client = 1; }
+static void wh_registry(void *u, const uint16_t *pairs, int n)
+{
+    int i, c0 = 0;
+    char b[1400];
+    size_t o = 0;
+    (void)u;
+    for (i = 0; i < n; i++)
+        if ((pairs[2 * i + 1] >> 8) == 0xC0 || (pairs[2 * i + 1] >> 8) == 0x05 || (pairs[2 * i + 1] >> 8) == 0x71) {
+            if (o + 16 < sizeof b) o += (size_t)snprintf(b + o, sizeof b - o, " %04x@%04x", pairs[2 * i + 1], pairs[2 * i]);
+            if ((pairs[2 * i + 1] >> 8) == 0xC0) c0++;
+        }
+    b[o] = 0;
+    out("%7u ms: registry %d entries; C0/05/71 keys (key@device):%s", now_ms() - w_t0, n, o ? b : " (none)");
+    if (!c0) out("%7u ms: no FBlock C0 in this registry piece", now_ms() - w_t0);
+}
+static void wh_up(void *u, uint16_t d) { (void)u; out("%7u ms: target %02x.%02x up at device %04x", now_ms() - w_t0, w_fb, w_inst, d); w_target = 1; }
+static void wh_down(void *u) { (void)u; out("%7u ms: target down", now_ms() - w_t0); w_target = 0; }
+static void wh_report(void *u, uint16_t fkt, uint8_t op, const uint8_t *p, size_t n)
+{
+    char hx[200];
+    size_t k, o = 0;
+    unsigned f = fkt & 0xFFFu, m = n < 24 ? (unsigned)n : 24u;
+    (void)u;
+    if (op == 0xF) return;   /* Error (no such function / not allowed): not a value */
+    w_seen[f]++;
+    if (w_lastn[f] == m && w_seen[f] > 1 && !memcmp(w_last[f], p, m)) return;   /* same as before: not logged */
+    memcpy(w_last[f], p, m);
+    w_lastn[f] = (uint8_t)m;
+    for (k = 0; k < n && k < 60 && o + 4 < sizeof hx; k++) o += (size_t)snprintf(hx + o, sizeof hx - o, "%02x ", p[k]);
+    hx[o] = 0;
+    out("%7u ms: %02x.%02x %03x op %x (%u): %s%s", now_ms() - w_t0, w_fb, w_inst, f, op, (unsigned)n, hx, w_seen[f] > 1 ? " <- changed" : "");
+}
+static void *w_run(void *a)
+{
+    static const dsi_handlers_t h = { wh_connected, wh_disconnected, wh_client, wh_registry, wh_up, wh_down, wh_report };
+    (void)a;
+    dsi_client_run("MOSTSubSystem", &h, 0);
+    w_stop = 1;
+    return 0;
+}
+static int watch(int secs, unsigned key)
+{
+    pthread_t t;
+    unsigned f, end, i;
+    w_t0 = now_ms();
+    if (key) w_fb = (uint8_t)(key >> 8), w_inst = (uint8_t)key;
+    out("watch: start %d s, MOST %02x.%02x (Get only, read only) — press the roof toggle now and then", secs, w_fb, w_inst);
+    if (most_dsi_bind() != 0) { out("watch: no DSI library"); out("watch: done"); return 1; }
+    dsi_client_set_name("miniambient");
+    dsi_client_set_target((uint16_t)(w_fb << 8 | w_inst), w_fb, w_inst);
+    if (pthread_create(&t, 0, w_run, 0) != 0) { out("watch: no thread"); out("watch: done"); return 1; }
+    for (i = 0; i < 100 && !w_client && !w_stop; i++) usleep(50000);
+    if (!w_client) { out("watch: no MOST client (server did not answer)"); dsi_client_stop(); out("watch: done"); return 1; }
+    dsi_register_target();
+    for (i = 0; i < 100 && !w_target && !w_stop; i++) usleep(50000);
+    if (!w_target) {
+        out("watch: %02x.%02x did not come up on this car's MOST (see the registry lines for C0 keys)", w_fb, w_inst);
+        dsi_unregister_client();
+        dsi_client_stop();
+        out("watch: done");
+        return 1;
+    }
+    out("%7u ms: sweep %02x.%02x functions 000-0ff, c00-dff (Get)", now_ms() - w_t0, w_fb, w_inst);
+    for (f = 0; f < 0x1000 && !w_stop; f++) {
+        if (f == 0x100) f = 0xC00;
+        if (f == 0xE00) break;
+        dsi_send_fn(w_fb, w_inst, (uint16_t)f, 1, 0, 0);
+        usleep(6000);
+    }
+    usleep(800000);
+    {
+        unsigned n = 0;
+        for (f = 0; f < 0x1000; f++) n += w_seen[f] ? 1 : 0;
+        out("%7u ms: sweep done, %u functions answered — now CD0 every 0.3 s and every answered function every 3 s", now_ms() - w_t0, n);
+    }
+    end = w_t0 + (unsigned)secs * 1000u;
+    for (i = 0; now_ms() < end && !w_stop; i++) {
+        dsi_send_fn(w_fb, w_inst, 0xCD0, 1, 0, 0);
+        if (i % 10 == 0)
+            for (f = 0; f < 0x1000; f++)
+                if (w_seen[f] && f != 0xCD0) { dsi_send_fn(w_fb, w_inst, (uint16_t)f, 1, 0, 0); usleep(2000); }
+        if (i % 33 == 0) out("%7u ms: …", now_ms() - w_t0);
+        usleep(300000);
+    }
+    dsi_unregister_target();
+    dsi_unregister_client();
+    dsi_client_stop();
+    usleep(300000);
+    out("watch: done");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     struct range rs[32];
     unsigned rn = 0, i, asked = 0, answered = 0, t0 = now_s();
     static uint8_t resp[MOST_INNER_MAX];
     enum most_open_rc orc;
+    if (argc >= 2 && !strcmp(argv[1], "watch"))
+        return watch(argc >= 3 ? atoi(argv[2]) : 120, argc >= 4 ? (unsigned)strtoul(argv[3], 0, 16) : 0);
     for (i = 1; i + 2 < (unsigned)argc && rn < 32; i += 3) {
         rs[rn].ecu = (unsigned)strtoul(argv[i], 0, 16);
         rs[rn].from = (unsigned)strtoul(argv[i + 1], 0, 16);
