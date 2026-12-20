@@ -146,6 +146,12 @@ def build(out: Path, so: Path):
     if not so.is_file():
         raise SystemExit("엠비언트 프로그램이 없습니다: %s (먼저 bash native/build.sh)" % so)
     shutil.copyfile(so, d / ("lib" + APP + ".so"))
+    # 12/20: 엠비언트 조사용 읽기 전용 도구(헤드유닛 MOST 진단 통로로 BDC 코딩 읽기) — 설치 앱의 'BDC·헤드유닛 읽기'가 SSH 로 돌림.
+    # 이름이 -qnx 로 끝나 설치 앱이 실행 권한(755)으로 올린다.
+    tool = so.parent / "ambient-bdc-qnx"
+    if not tool.is_file():
+        raise SystemExit("엠비언트 조사 도구가 없습니다: %s (먼저 bash native/build.sh)" % tool)
+    shutil.copyfile(tool, d / "ambient-bdc-qnx")
     return d
 
 

@@ -39,3 +39,21 @@ L=(-Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so -l:libsocket.so.
 "${LD[@]}" -soname libEngineCodes.so -o out/libEngineCodes.so out/EngineCodes.o out/rt.o out/rt_s.o "${L[@]}"
 "${LD[@]}" -soname libMINIAmbient.so -o out/libMINIAmbient.so out/MINIAmbient.o out/rt.o out/rt_s.o "${L[@]}"
 ls -l out/*.so
+# 12/20: ambient-bdc-qnx — 엠비언트 조사용 읽기 전용 도구(헤드유닛 MOST 진단 통로로 UDS 22). 실행 파일: 우리 _start(crt_start.S) +
+# src/most(ID6 Apps, MIT) + 헤드유닛의 libc.so.3·libsocket.so.3(DSI 라이브러리가 libsocket 을 씀), 로더 /usr/lib/ldqnx.so.2.
+for f in dsi_bind dsi_client most_link most_proto; do "${CC[@]}" -Isrc/most -c src/most/$f.c -o out/most_$f.o; done
+"${CC[@]}" -Isrc/most -c src/tools/ambient_bdc.c -o out/ambient_bdc.o
+clang "${T[@]}" -c crt_start.S -o out/crt_start.o
+U2=$(llvm-nm-18 -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o 2>/dev/null || llvm-nm -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o)
+printf '.text\n' > out/stubs/c2.s
+for s in $(echo "$U2" | awk 'NF==2{print $2}' | sort -u); do
+  case $s in __aeabi_*|__udivmoddi4|__divmoddi4|main) continue;; esac
+  printf '.globl %s\n.type %s,%%function\n%s: bx lr\n' $s $s $s >> out/stubs/c2.s
+done
+clang "${T[@]}" -c out/stubs/c2.s -o out/stubs/c2.o
+mkdir -p out/stubs/exe
+"${LD[@]}" -soname libc.so.3 -o out/stubs/exe/libc.so.3 out/stubs/c2.o
+"${LD[@]}" -soname libsocket.so.3 -o out/stubs/exe/libsocket.so.3 out/stubs/e.o
+ld.lld -m armelf --hash-style=sysv -z norelro --no-rosegment -z max-page-size=0x1000 -e _start --image-base=0x100000 -dynamic-linker /usr/lib/ldqnx.so.2 \
+  -o out/ambient-bdc-qnx out/crt_start.o out/ambient_bdc.o out/most_*.o out/rt.o out/rt_s.o -Lout/stubs/exe -l:libsocket.so.3 -l:libc.so.3
+ls -l out/ambient-bdc-qnx
