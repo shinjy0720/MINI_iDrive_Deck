@@ -35,9 +35,10 @@ def check_app(z, app):
     images_zip = z.read(f"{app}/{app}_ALL_Images.zip")
     with ZipFile(io.BytesIO(images_zip)) as iz:
         imgs = {n[:-4] for n in iz.namelist()}
-        big = sorted(n for n in imgs if n.isdigit() and int(n) > 65535)
-        if big:
-            bad.append(f"그림 번호 {big[0]} 등 {len(big)}개가 65535 를 넘음(iDrive 는 16비트, 실차에서 안 나옴)")
+        # 실차 12/20: 그림이 나오는 앱은 모두 55000~65535. 70000 대·20000 대는 그림이 하나도 안 나옴(글자만)
+        out = sorted(n for n in imgs if n.isdigit() and not (55000 <= int(n) <= 65535))
+        if out:
+            bad.append(f"그림 번호 {out[0]} 등 {len(out)}개가 55000~65535 밖(실차에서 그림이 안 나옴)")
     for e in a.iter():
         if e.get("action") and e.get("action") not in acts:
             bad.append(f"{e.tag} {e.get('id')}: 없는 동작 {e.get('action')}")
@@ -45,8 +46,8 @@ def check_app(z, app):
             if e.get(k) and e.get(k) not in models:
                 bad.append(f"{e.tag} {e.get('id')}: 없는 모델 {k}={e.get(k)}")
     for m in models.values():
-        if m.tag == "imageIdModel" and int(m.get("imageId")) > 65535:
-            bad.append(f"모델 {m.get('id')}: 그림 번호 {m.get('imageId')} 가 65535 를 넘음(iDrive 는 16비트, 실차에서 안 나옴)")
+        if m.tag == "imageIdModel" and not (55000 <= int(m.get("imageId")) <= 65535):
+            bad.append(f"모델 {m.get('id')}: 그림 번호 {m.get('imageId')} 가 55000~65535 밖(실차에서 그림이 안 나옴)")
         if m.tag == "imageIdModel" and m.get("imageId") not in imgs:
             bad.append(f"모델 {m.get('id')}: 그림 {m.get('imageId')} 없음")
     for st in a.iter("hmiState"):

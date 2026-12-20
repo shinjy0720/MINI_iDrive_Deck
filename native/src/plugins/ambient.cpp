@@ -18,10 +18,10 @@ const unsigned char kDefaults[2][6][3] = {
 const char* const kSetName[2] = {"라운지", "스포츠"};
 const char* const kSetKey[2] = {"lounge", "sport"};
 // 그림
-// 16비트 번호(65535 까지) — tools/ambient/ambient_layout.py 와 같음
-const unsigned IMG_CLEAR = 20001, IMG_OUTLINE = 20002, IMG_SET_TEXT = 20010, IMG_APPLY_TEXT = 20014;
-const unsigned IMG_RING = 20100, IMG_SET_FILL = 20400, IMG_APPLY_FILL = 20700, IMG_LINE = 21000;
-const unsigned IMG_BAR = 21300, IMG_SWATCH = 21500;
+// 55000~65535 안(실차에서 그림이 나오는 구간) — tools/ambient/ambient_layout.py 와 같음
+const unsigned IMG_CLEAR = 60001, IMG_OUTLINE = 60002, IMG_SET_TEXT = 60010, IMG_APPLY_TEXT = 60014;
+const unsigned IMG_RING = 60100, IMG_SET_FILL = 60400, IMG_APPLY_FILL = 60700, IMG_LINE = 61000;
+const unsigned IMG_BAR = 61300, IMG_SWATCH = 61500;
 // 모델
 const unsigned M_LINE = 65300, M_SET_FILL = 210, M_SET_TEXT = 212, M_APPLY_FILL = 214, M_APPLY_TEXT = 215, M_RING = 216;
 const unsigned M_BAR = 217, M_SWATCH = 220, M_OUTLINE = 226;
