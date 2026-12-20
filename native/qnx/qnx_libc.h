@@ -160,6 +160,7 @@ long lround(double); double modf(double, double *); double sin(double); double c
 /* dlfcn (QNX: RTLD_LAZY 1, RTLD_NOW 2) */
 #define RTLD_LAZY 0x0001
 #define RTLD_NOW 0x0002
+#define RTLD_GLOBAL 0x0200   /* ID6 Apps collector: dlopen(.., 0x202) */
 void *dlopen(const char *, int); void *dlsym(void *, const char *);
 #ifdef __cplusplus
 }
