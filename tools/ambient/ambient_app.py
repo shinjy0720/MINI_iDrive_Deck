@@ -27,7 +27,7 @@ MANIFEST = """<?xml version='1.0' encoding='utf-8'?>
     </dependencies>
     <parameters>
       <DescFile>{pluginDir}/MINIAmbient.xml</DescFile>
-      <ImageDBFile>{pluginDir}/MINIAmbient_ALL_Images.zip</ImageDBFile>
+      <ImageDBFile>{pluginDir}/%s</ImageDBFile>
     </parameters>
   </config>
 </plugin>
@@ -140,9 +140,9 @@ def build(out: Path, so: Path):
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True)
-    (d / (APP + ".manifest")).write_text(MANIFEST, encoding="utf-8")
+    (d / (APP + ".manifest")).write_text(MANIFEST % L.IMAGES_ZIP, encoding="utf-8")
     (d / (APP + ".xml")).write_text(xml(), encoding="utf-8")
-    shutil.copyfile(HERE / (APP + "_ALL_Images.zip"), d / (APP + "_ALL_Images.zip"))
+    shutil.copyfile(HERE / L.IMAGES_ZIP, d / L.IMAGES_ZIP)
     if not so.is_file():
         raise SystemExit("엠비언트 프로그램이 없습니다: %s (먼저 bash native/build.sh)" % so)
     shutil.copyfile(so, d / ("lib" + APP + ".so"))

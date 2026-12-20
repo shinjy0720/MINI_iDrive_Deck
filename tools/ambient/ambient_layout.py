@@ -45,9 +45,20 @@ IMG_BAR = 61300                   # +채널*64+단계
 IMG_SWATCH = 61500                # +묶음*6+칸
 
 
+# 미리 그리는 색: 채널마다 4단계(0·85·170·255) = 64색. 12/20 v40: 6단계(216색)로는 그림 묶음이 약 1MB(잘 되는 앱의 2배)라
+# 실차에서 그림이 하나도 안 나오는 원인 후보 → 줄임. 숫자(HEX·RGB)는 글자라 정확한 값 그대로.
+LEVELS = 4
+NCOL = LEVELS ** 3
+STEP = 255 // (LEVELS - 1)   # 85
+
+
 def qindex(rgb):
-    return sum(((v + 25) // 51) * m for v, m in zip(rgb, (36, 6, 1)))
+    return sum(((v + STEP // 2) // STEP) * m for v, m in zip(rgb, (LEVELS * LEVELS, LEVELS, 1)))
 
 
 def level_rgb(i):
-    return (i // 36 * 51, i // 6 % 6 * 51, i % 6 * 51)
+    return (i // (LEVELS * LEVELS) * STEP, i // LEVELS % LEVELS * STEP, i % LEVELS * STEP)
+
+
+# 그림 묶음 파일 이름(v40 에서 바꿈 — iDrive 가 처음 실패한 묶음을 이름으로 기억하고 있을 경우를 피함)
+IMAGES_ZIP = "MINIAmbient_Pics.zip"

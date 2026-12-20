@@ -26,13 +26,25 @@ SCREEN_BUTTONS = {"BoostDeck": {"520", "500", "2060", "2061"}, "ShiftDeck": {"40
 DEFAULTS = ("BoostDeck.prefs", "BoostDeck.signals", "ShiftDeck.v2.prefs", "LaunchDeck.prefs")
 
 
+
+def image_db_name(z, app):
+    """매니페스트의 ImageDBFile(없으면 <앱>_ALL_Images.zip). 엠비언트는 v40 부터 이름이 다름."""
+    import re as _re
+    try:
+        m = _re.search(r"<ImageDBFile>\{pluginDir\}/([^<]+)</ImageDBFile>", z.read(f"{app}/{app}.manifest").decode("utf-8"))
+        if m:
+            return m.group(1)
+    except KeyError:
+        pass
+    return f"{app}_ALL_Images.zip"
+
 def check_app(z, app):
     bad = []
     root = ET.fromstring(z.read(f"{app}/{app}.xml"))
     a = root.find("pluginApp")
     acts = {e.get("id") for e in a.find("actions").iter() if e.get("id")}
     models = {m.get("id"): m for m in a.find("models")}
-    images_zip = z.read(f"{app}/{app}_ALL_Images.zip")
+    images_zip = z.read(f"{app}/{image_db_name(z, app)}")
     with ZipFile(io.BytesIO(images_zip)) as iz:
         imgs = {n[:-4] for n in iz.namelist()}
         # 실차 12/20: 그림이 나오는 앱은 모두 55000~65535. 70000 대·20000 대는 그림이 하나도 안 나옴(글자만)

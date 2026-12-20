@@ -30,7 +30,7 @@ const unsigned M_HEX = 240, M_CAP_TOGGLE = 243, M_VALUE = 244;
 const unsigned A_SET = 30, A_MINUS = 40, A_SLOT = 50, A_RESET = 60, A_APPLY = 61;
 const unsigned A_TOUCH = 100, kCells = 52;   // 막대 위치 터치: A_TOUCH + 채널*52 + 칸, 값 = 칸*5
 
-unsigned level(unsigned v) { return (v + 25) / 51; }
+unsigned level(unsigned v) { return (v + 42) / 85; }   // 4단계(0·85·170·255) — tools/ambient/ambient_layout.py LEVELS 와 같음
 }
 
 template <unsigned N> struct TouchReg;
@@ -68,7 +68,7 @@ class MINIAmbient : public bmw::PluginApp {
     }
     void draw(const char* status = 0) {
         const unsigned char* c = cur();
-        const unsigned q = level(c[0]) * 36 + level(c[1]) * 6 + level(c[2]);
+        const unsigned q = level(c[0]) * 16 + level(c[1]) * 4 + level(c[2]);
         const bool dark = 299u * c[0] + 587u * c[1] + 114u * c[2] > 170000u;
         updateModel(M_LINE, bmw::ImageID(IMG_LINE + q));
         updateModel(M_RING, bmw::ImageID(IMG_RING + q));

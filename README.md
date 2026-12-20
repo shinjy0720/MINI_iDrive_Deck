@@ -48,7 +48,7 @@ F56 LCI(2021~) 엠비언트 12색 — **라운지 6색(MID·GREEN)** 과 **스�
 2. 컬러 표 위치·순정 값 확인 → 순정 값으로 교체, 원래 값 백업 + 되돌리기를 갖춘 '차에 쓰기' 추가(바디 컨트롤러에 쓰는 첫 기능이라 따로 확인 뒤).
 3. 실차에서 흰색·노랑 같은 색이 틀어지면 차에 맞춘 보정.
 
-구성: `tools/ambient/ambient_layout.py`(배치·그림 번호), `ambient_art.py`(그림 → `MINIAmbient_ALL_Images.zip`, 로컬에서 돌려 커밋), `ambient_app.py`(manifest·화면 XML, CI), `native/src/plugins/ambient.cpp`(프로그램).
+구성: `tools/ambient/ambient_layout.py`(배치·그림 번호), `ambient_art.py`(그림 → `MINIAmbient_Pics.zip`, 로컬에서 돌려 커밋), `ambient_app.py`(manifest·화면 XML, CI), `native/src/plugins/ambient.cpp`(프로그램).
 
 ## 구성
 - `tools/gauge/build.py` — 원작 릴리스 zip 들을 받아 패키지를 만듦(CI)
