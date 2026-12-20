@@ -210,9 +210,9 @@ int main(int argc, char **argv)
                     out("%02x silent from %04x: rest of the range skipped", rs[i].ecu, did - 11);
                     stop = 1;
                 }
-            } else if (r == MOST_NOROUTE) {
+            } else if (r == MOST_NOROUTE) {   /* the tunnel routine itself refused (7f 31): noted now and then */
                 silent = 0;
-                if (++asked && (asked & 63) == 0) out("%02x %04x: the tunnel refused the request", rs[i].ecu, did);
+                if ((asked & 63) == 1) out("%02x %04x: the tunnel refused the request", rs[i].ecu, did);
             } else if (r == MOST_CLOSED) {
                 out("bdc read: the tunnel closed");
                 i = rn;

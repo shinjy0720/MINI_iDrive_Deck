@@ -7,6 +7,7 @@ iDrive 가 그리는 제목줄·글자는 비슷하게 흉내만 냄(글꼴은 N
   python3 tools/gauge/preview.py dist/MINI-iDrive-Gauges-KO.zip white docs/screenshots
 """
 import io
+from check import image_db_name  # 그림 묶음 이름(매니페스트 ImageDBFile) — check.py 와 같은 함수
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -18,17 +19,6 @@ FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 OY = 48   # 플러그인 내용이 시작하는 화면 y(제목줄 아래)
 
 
-
-def image_db_name(z, app):
-    """매니페스트의 ImageDBFile(없으면 <앱>_ALL_Images.zip). 엠비언트는 v40 부터 이름이 다름."""
-    import re as _re
-    try:
-        m = _re.search(r"<ImageDBFile>\{pluginDir\}/([^<]+)</ImageDBFile>", z.read(f"{app}/{app}.manifest").decode("utf-8"))
-        if m:
-            return m.group(1)
-    except KeyError:
-        pass
-    return f"{app}_ALL_Images.zip"
 
 def font(size):
     return ImageFont.truetype(FONT, size, index=1)
