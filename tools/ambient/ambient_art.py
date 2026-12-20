@@ -3,10 +3,10 @@
 """
 MINI 엠비언트 조명 플러그인(MINIAmbient) 그림 — 게이지 시뮬레이터 '엠비언트 조명 (안)' 화면 그대로.
 로컬에서 돌려 결과 zip 을 커밋한다(CI 에 한글 글꼴이 없어도 되게):  python3 tools/ambient/ambient_art.py
-결과: tools/ambient/MINIAmbient_ALL_Images.zip
+결과: tools/ambient/<ambient_layout.IMAGES_ZIP>
 
 iDrive 는 실행 중에 그림을 새로 그릴 수 없으므로, 색이 바뀌는 그림(가운데 링·선택 버튼·적용 버튼·제목 줄)은
-채널마다 6단계(0·51·102·153·204·255) = 216색으로 미리 그려 둔다. 숫자(HEX·RGB)는 글자라 정확한 값이 나온다.
+채널마다 4단계(0·85·170·255) = 64색으로 미리 그려 둔다(ambient_layout.LEVELS). 숫자(HEX·RGB)는 글자라 정확한 값이 나온다.
 """
 import io, sys
 from pathlib import Path
@@ -138,7 +138,7 @@ def main():
         files[L.IMG_SET_TEXT + 2 * k + 1] = label_img(w, h, L.SET_TEXT[k], 22, True)
     files[L.IMG_APPLY_TEXT] = label_img(L.APPLY[2], L.APPLY[3], "적용", 26, False)
     files[L.IMG_APPLY_TEXT + 1] = label_img(L.APPLY[2], L.APPLY[3], "적용", 26, True)
-    for i in range(216):
+    for i in range(L.NCOL):
         rgb = L.level_rgb(i)
         files[L.IMG_RING + i] = ring(rgb)
         files[L.IMG_SET_FILL + i] = solid_frame(L.SET_BTN[0][2], L.SET_BTN[0][3], rgb)
@@ -150,7 +150,7 @@ def main():
     for st in range(2):
         for k in range(6):
             files[L.IMG_SWATCH + st * 6 + k] = swatch(L.DEFAULTS[st][k], k + 1)
-    out = HERE / "MINIAmbient_ALL_Images.zip"
+    out = HERE / L.IMAGES_ZIP
     with ZipFile(out, "w", ZIP_DEFLATED) as z:
         for n in sorted(files):
             z.writestr(ZipInfo("%d.png" % n, date_time=(2026, 12, 20, 0, 0, 0)), files[n], ZIP_DEFLATED)

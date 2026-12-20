@@ -18,6 +18,18 @@ FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 OY = 48   # 플러그인 내용이 시작하는 화면 y(제목줄 아래)
 
 
+
+def image_db_name(z, app):
+    """매니페스트의 ImageDBFile(없으면 <앱>_ALL_Images.zip). 엠비언트는 v40 부터 이름이 다름."""
+    import re as _re
+    try:
+        m = _re.search(r"<ImageDBFile>\{pluginDir\}/([^<]+)</ImageDBFile>", z.read(f"{app}/{app}.manifest").decode("utf-8"))
+        if m:
+            return m.group(1)
+    except KeyError:
+        pass
+    return f"{app}_ALL_Images.zip"
+
 def font(size):
     return ImageFont.truetype(FONT, size, index=1)
 
@@ -43,7 +55,7 @@ class Package:
         image_of = {m.get("id"): m.get("imageId") for m in a.find("models") if m.tag == "imageIdModel"}
         image_of.update({str(k): str(v) for k, v in (models or {}).items()})
         texts = {str(k): v for k, v in (texts or {}).items()}
-        imgs = ZipFile(io.BytesIO(self.z.read(f"{app}/{app}_ALL_Images.zip")))
+        imgs = ZipFile(io.BytesIO(self.z.read(f"{app}/{image_db_name(self.z, app)}")))
         screen = idrive_backdrop()
         d = ImageDraw.Draw(screen)
         st = next(s for s in a.iter("hmiState") if s.get("id") == state)
