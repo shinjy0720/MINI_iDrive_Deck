@@ -13,8 +13,8 @@ namespace {
 const char kPrefs[] = "/var/opt/hmi/data/ID5/MINIAmbient.prefs";
 const char kApply[] = "/var/opt/hmi/data/ID5/MINIAmbient.apply";
 const unsigned char kDefaults[2][6][3] = {
-    {{0,200,200},{0,120,150},{30,90,255},{220,235,255},{140,80,255},{40,210,120}},
-    {{255,20,20},{255,110,0},{255,170,30},{255,30,140},{255,255,255},{200,0,60}}};
+    {{235,240,254},{60,230,170},{0,200,210},{30,90,254},{150,90,254},{254,90,180}},   // tools/ambient/ambient_layout.py DEFAULTS
+    {{254,20,20},{254,110,0},{254,190,0},{40,220,60},{20,70,254},{220,0,200}}};
 const char* const kSetName[2] = {"라운지", "스포츠"};
 const char* const kSetKey[2] = {"lounge", "sport"};
 // 그림
