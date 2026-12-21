@@ -9,6 +9,7 @@
  *   ambient-bdc-qnx watch [초] [키]       천장 토글 시험: MOST FBlock(기본 C0.0A — 공개 기록상 앰비언트 색 CD0)의 기능(000-0FF, C00-DFF)을 한 번 훑고,
  *                                          CD0 을 0.3초마다 물어 바뀐 값을 시각(ms)과 함께 적음. MOST 등록 목록의 C0.xx 도 적음.
  *
+ * 기본 목록은 BDC 3070-3076(엠비언트)부터 읽는다(12/22).
  * 출력(표준 출력, 한 줄씩): "40 3000 (12): 01 02 ..", "40 3001 refused 33", "range ..", "… N asked", 끝에 "bdc read: done".
  * 7f 22 31(그런 번호 없음)은 적지 않는다. 한 제어기가 12번 연속 답이 없으면 그 범위 나머지는 건너뛴다. 전체 45분 넘으면 멈춘다. */
 #include <stdint.h>
@@ -46,8 +47,10 @@ static unsigned now_s(void)
 
 struct range { unsigned ecu, from, to; };
 static const struct range defaults[] = {
-    { 0x40, 0xF190, 0xF190 }, { 0x40, 0xF150, 0xF150 }, { 0x40, 0xF18C, 0xF18C }, { 0x40, 0xF100, 0xF101 },
-    { 0x40, 0x3000, 0x3FFF },   /* BDC 코딩(엠비언트 색 표가 있을 곳) */
+    { 0x40, 0xF190, 0xF190 },
+    { 0x40, 0x3070, 0x3076 },   /* 12/22: 엠비언트 블록 먼저(3076 LciMasterColor = 12칸 × 21바이트 색 표) — 처음 몇 초 안에 나옴 */
+    { 0x40, 0xF150, 0xF150 }, { 0x40, 0xF18C, 0xF18C }, { 0x40, 0xF100, 0xF101 },
+    { 0x40, 0x3000, 0x3FFF },   /* BDC 코딩 전체 */
     { 0x40, 0xD000, 0xDFFF },   /* BDC 상태(지금 쓰는 색?) */
     { 0x63, 0xF190, 0xF190 }, { 0x63, 0xF150, 0xF150 },
     { 0x63, 0x3000, 0x3FFF },   /* 헤드유닛 코딩(메뉴·모드 연결) */
