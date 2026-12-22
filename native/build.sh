@@ -13,8 +13,10 @@ mkdir -p out/stubs
 "${CC[@]}" -c src/common/launch_timer.c -o out/launch_timer.o
 "${CC[@]}" -c rt.c -o out/rt.o
 clang "${T[@]}" -c rt_s.S -o out/rt_s.o
+# 12/22: the MOST tunnel code (src/most, ID6 Apps, MIT) — the ambient tool and, since gauge-v47, MINIAmbient itself (in the HMI)
+for f in dsi_bind dsi_client most_link most_proto; do "${CC[@]}" -Isrc/most -c src/most/$f.c -o out/most_$f.o; done
 for p in boost_deck:BoostDeck shift_deck:ShiftDeck launch_deck:LaunchDeck engine_codes:EngineCodes ambient:MINIAmbient; do
-  "${CXX[@]}" -c src/plugins/${p%%:*}.cpp -o out/${p##*:}.o
+  "${CXX[@]}" -Isrc/most -c src/plugins/${p%%:*}.cpp -o out/${p##*:}.o
 done
 # stubs: every undefined name, bmw::/C++ runtime into the framework / libstdc++ stubs, the rest into libc
 U=$(llvm-nm-18 -u out/*.o 2>/dev/null || llvm-nm -u out/*.o)
@@ -37,11 +39,10 @@ L=(-Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so -l:libsocket.so.
 "${LD[@]}" -soname libShiftDeck.so -o out/libShiftDeck.so out/ShiftDeck.o out/core.o out/rt.o out/rt_s.o "${L[@]}"
 "${LD[@]}" -soname libLaunchDeck.so -o out/libLaunchDeck.so out/LaunchDeck.o out/core.o out/launch_timer.o out/rt.o out/rt_s.o "${L[@]}"
 "${LD[@]}" -soname libEngineCodes.so -o out/libEngineCodes.so out/EngineCodes.o out/rt.o out/rt_s.o "${L[@]}"
-"${LD[@]}" -soname libMINIAmbient.so -o out/libMINIAmbient.so out/MINIAmbient.o out/rt.o out/rt_s.o "${L[@]}"
+"${LD[@]}" -soname libMINIAmbient.so -o out/libMINIAmbient.so out/MINIAmbient.o out/most_*.o out/rt.o out/rt_s.o "${L[@]}"
 ls -l out/*.so
 # 12/20: ambient-bdc-qnx — 엠비언트 조사용 읽기 전용 도구(헤드유닛 MOST 진단 통로로 UDS 22). 실행 파일: 우리 _start(crt_start.S) +
 # src/most(ID6 Apps, MIT) + 헤드유닛의 libc.so.3·libsocket.so.3(DSI 라이브러리가 libsocket 을 씀), 로더 /usr/lib/ldqnx.so.2.
-for f in dsi_bind dsi_client most_link most_proto; do "${CC[@]}" -Isrc/most -c src/most/$f.c -o out/most_$f.o; done
 "${CC[@]}" -Isrc/most -c src/tools/ambient_bdc.c -o out/ambient_bdc.o
 clang "${T[@]}" -c crt_start.S -o out/crt_start.o
 U2=$(llvm-nm-18 -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o 2>/dev/null || llvm-nm -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o)

@@ -1,27 +1,95 @@
 // MINI 엠비언트 조명(MINIAmbient) — iDrive 게이지와 같은 자리에 설치되는 MINI 한글판 플러그인.
 // 순정 12색(라운지 6: MID·GREEN, 스포츠 6: SPORT — 천장 토글로 고름)의 각 칸 RGB 를 고르고 저장한다.
-// 차(BDC)에 쓰는 일은 아직 하지 않는다: '적용'은 요청 파일을 남기고, 12/22 부터는 BDC 가 읽히는지만 확인한다(읽기만) —
-// 조사 도구 ambient-bdc-qnx 를 게이지 수집기처럼 HMI 에서 띄워(같은 라이브러리 경로) BDC 3070·3076 을 UDS 22 로 읽고,
-// 결과 한 줄을 다음 화면 갱신 때 오른쪽 위에 보인다. 자세한 기록은 /dev/shmem/mini-ambient-bdc.log(설치 앱 'BDC 읽기'가 가져감).
+// 차(BDC)에 쓰는 일은 아직 하지 않는다: '적용'은 요청 파일을 남기고, BDC 가 읽히는지만 확인한다(읽기만).
+// gauge-v47 (12/22): CP Wide View 가 핸들 열선(BDC D074)을 읽은 것처럼 HMI 안에서 헤드유닛 MOST 진단 통로(06.F0, 루틴 0F0B)로 —
+// 따로 띄운 도구(v45·v46)는 DSI 라이브러리를 못 불러왔다. 화면을 막지 않게 따로 스레드에서, BDC 3070·3076 을 UDS 22 로 읽고
+// 결과 한 줄을 다음 버튼 때 오른쪽 위에. 자세한 기록 /dev/shmem/mini-ambient-bdc.log(설치 앱 'BDC 읽기'의 '지난 실행 결과').
 // 배치·번호: tools/ambient/ambient_layout.py, ambient_app.py 와 같음.
 #undef ID6_NATIVE_APP_ACCENT
 #include "plugin_factory.h"
 #include "gauge_preferences.h"
 #include "ko_text.h"
-#include "diagnostic_worker.h"
-#include <errno.h>
-#include <fcntl.h>
-#include <signal.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
+extern "C" {
+#include "most_link.h"
+#include "dsi_abi.h"
+}
 
 namespace {
 const char kPrefs[] = "/var/opt/hmi/data/ID5/MINIAmbient.prefs";
 const char kApply[] = "/var/opt/hmi/data/ID5/MINIAmbient.apply";
-const char kTool[] = "/var/opt/hmi/data/ID5/Plugins/MINIAmbient/ambient-bdc-qnx";
 const char kCheckLog[] = "/dev/shmem/mini-ambient-bdc.log";
+
+// BDC 읽기 확인 — 플러그인 하나에 하나(MOST 클라이언트는 프로세스에 하나). 0 쉼, 1 도는 중, 2 결과 있음.
+volatile int g_check;
+char g_checkMsg[96];
+
+void hexLine(FILE* f, const char* what, const unsigned char* d, size_t n) {
+    fprintf(f, "%s (%u):", what, static_cast<unsigned>(n));
+    for (size_t i = 0; i < n; ++i) fprintf(f, " %02x", d[i]);
+    fprintf(f, "\n");
+}
+
+// 한 DID 를 22 로 읽음. 거절이 세션 탓(7F 22 7F/31/22)이면 10 03 뒤 한 번 더. 읽은 바이트 수(DID 뒤), 0 = 못 읽음.
+size_t readDid(FILE* f, unsigned did, unsigned* nrc, bool* silent) {
+    static unsigned char resp[MOST_INNER_MAX];
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        const unsigned char rq[3] = {0x22, static_cast<unsigned char>(did >> 8), static_cast<unsigned char>(did)};
+        size_t len = 0;
+        enum most_rc r = most_request_wait(0x40, rq, 3, resp, sizeof resp, &len, 2000);
+        if (r == MOST_REPLY && len >= 3 && resp[0] == 0x62) {
+            char what[24]; snprintf(what, sizeof what, "40 %04x", did);
+            hexLine(f, what, resp + 3, len - 3);
+            return len - 3;
+        }
+        if (r == MOST_REPLY && len >= 3 && resp[0] == 0x7F) {
+            *nrc = resp[2];
+            fprintf(f, "40 %04x refused %02x\n", did, resp[2]);
+            if (attempt == 0 && (resp[2] == 0x7F || resp[2] == 0x31 || resp[2] == 0x22)) {
+                const unsigned char ext[2] = {0x10, 0x03};   // 확장 진단 세션(읽기 권한만 바뀜, 쓰기 아님)
+                size_t l2 = 0;
+                enum most_rc r2 = most_request_wait(0x40, ext, 2, resp, sizeof resp, &l2, 2000);
+                fprintf(f, "40 10 03: %s\n", r2 == MOST_REPLY && l2 >= 1 && resp[0] == 0x50 ? "ok" : "no");
+                continue;
+            }
+            return 0;
+        }
+        fprintf(f, "40 %04x: %s\n", did, r == MOST_TIMEOUT ? "no answer" : r == MOST_NOROUTE ? "the tunnel refused" : "the tunnel closed");
+        if (r == MOST_TIMEOUT) *silent = true;
+        return 0;
+    }
+    return 0;
+}
+
+void* checkThread(void*) {
+    char msg[96];
+    FILE* f = fopen(kCheckLog, "w");
+    if (f) fprintf(f, "bdc read: start (MINIAmbient in the HMI, MOST tunnel 06.f0, UDS 22 only, read only)\n");
+    enum most_open_rc orc = most_open(5000);
+    if (orc != MOST_UP) {
+        const char* why = orc == MOST_NO_LIBRARY ? (most_dsi_error()[0] ? most_dsi_error() : "no DSI library")
+                        : orc == MOST_NO_TARGET ? "no diagnosis tunnel" : "no MOST server";
+        if (f) fprintf(f, "bdc read: the MOST tunnel did not open (%s)\n", why);
+        snprintf(msg, sizeof msg, ko::pick("BDC: MOST tunnel not open (%s)", "BDC: MOST 통로 안 열림 (%s)"), why);
+    } else {
+        unsigned nrc = 0; bool silent = false;
+        if (f) fprintf(f, "bdc read: tunnel open\n");
+        size_t a = f ? readDid(f, 0x3070, &nrc, &silent) : 0;
+        size_t b = f ? readDid(f, 0x3076, &nrc, &silent) : 0;
+        if (b) snprintf(msg, sizeof msg, ko::pick("BDC read OK: 3070 %u, 3076 %u bytes", "BDC 읽기 됨: 3070 %u, 3076 %u바이트"),
+                        static_cast<unsigned>(a), static_cast<unsigned>(b));
+        else if (nrc) snprintf(msg, sizeof msg, ko::pick("BDC refused the read (%02X)", "BDC 가 읽기를 거절 (%02X)"), nrc);
+        else if (silent) snprintf(msg, sizeof msg, "%s", ko::pick("BDC did not answer", "BDC 응답 없음"));
+        else snprintf(msg, sizeof msg, "%s", ko::pick("BDC: no colour table read", "BDC: 색 표를 못 읽음"));
+    }
+    if (f) { fprintf(f, "bdc read: %s\nbdc read: done\n", msg); fclose(f); }
+    most_close();   // 이 스레드만 기다림(화면은 안 막음)
+    memcpy(g_checkMsg, msg, sizeof g_checkMsg);
+    __atomic_store_n(&g_check, 2, __ATOMIC_RELEASE);
+    return 0;
+}
 const unsigned char kDefaults[2][6][3] = {
     {{235,240,254},{60,230,170},{0,200,210},{30,90,254},{150,90,254},{254,90,180}},   // tools/ambient/ambient_layout.py DEFAULTS
     {{254,20,20},{254,110,0},{254,190,0},{40,220,60},{20,70,254},{220,0,200}}};
@@ -49,7 +117,6 @@ class MINIAmbient : public bmw::PluginApp {
     template <unsigned N> friend struct TouchReg;
     unsigned char colour_[2][6][3];
     unsigned set_, slot_;
-    pid_t check_;      // BDC 읽기 확인(ambient-bdc-qnx) 실행 중이면 그 번호
     char result_[96];  // 끝난 확인의 결과 한 줄, 한 번 보이고 비움
 
     unsigned char* cur() { return colour_[set_][slot_]; }
@@ -72,45 +139,21 @@ class MINIAmbient : public bmw::PluginApp {
         const bool ok = savePersistentBytes(kPrefs, d, sizeof d);
         draw(ok ? status : ko::pick("Could not save the setting", "설정 저장 실패"));
     }
-    // 끝났으면 기록을 읽어 결과 한 줄을 만든다(읽기만 한 결과: 3070·3076 이 읽혔는지, 아니면 왜 안 됐는지).
     void reapCheck() {
-        if (check_ <= 0) return;
-        pid_t ended = waitpid(check_, 0, WNOHANG);
-        if (ended != check_ && !(ended < 0 && errno == ECHILD && kill(check_, 0) != 0)) return;
-        check_ = -1;
-        FILE* f = fopen(kCheckLog, "r");
-        char line[256], why[64] = "";
-        unsigned n3070 = 0, n3076 = 0, refused = 0, silent = 0;
-        bool opened = false;
-        while (f && fgets(line, sizeof line, f)) {
-            unsigned len = 0, code = 0;
-            if (sscanf(line, "40 3070 (%u)", &len) == 1) n3070 = len;
-            else if (sscanf(line, "40 3076 (%u)", &len) == 1) n3076 = len;
-            else if (sscanf(line, "40 %*x refused %x", &code) == 1) refused = code;
-            else if (strstr(line, "40 silent")) silent = 1;
-            else if (strstr(line, "tunnel open")) opened = true;
-            else if (const char* p = strstr(line, "did not open (")) {
-                snprintf(why, sizeof why, "%s", p + 14);
-                if (char* e = strchr(why, ')')) *e = 0;
-            }
-        }
-        if (f) fclose(f);
-        if (n3076) snprintf(result_, sizeof result_, ko::pick("BDC read OK: 3070 %u, 3076 %u bytes", "BDC 읽기 됨: 3070 %u, 3076 %u바이트"), n3070, n3076);
-        else if (!opened) snprintf(result_, sizeof result_, ko::pick("BDC: MOST tunnel not open (%s)", "BDC: MOST 통로 안 열림 (%s)"), why[0] ? why : "?");
-        else if (refused) snprintf(result_, sizeof result_, ko::pick("BDC refused the read (%02X)", "BDC 가 읽기를 거절 (%02X)"), refused);
-        else if (silent) snprintf(result_, sizeof result_, "%s", ko::pick("BDC did not answer", "BDC 응답 없음"));
-        else snprintf(result_, sizeof result_, "%s", ko::pick("BDC: no colour table read", "BDC: 색 표를 못 읽음"));
+        if (__atomic_load_n(&g_check, __ATOMIC_ACQUIRE) != 2) return;
+        memcpy(result_, g_checkMsg, sizeof result_);
+        __atomic_store_n(&g_check, 0, __ATOMIC_RELEASE);
     }
-    // '적용' 때 한 번: 읽기만 하는 확인을 HMI 에서 띄움(게이지 수집기와 같은 launch: LD_LIBRARY_PATH 에 DSI 경로).
-    bool startCheck() {
+    // '적용' 때 한 번: 읽기만 하는 확인을 따로 스레드에서(이미 도는 중이면 그대로).
+    int startCheck() {
         reapCheck();
-        if (check_ > 0) return true;
-        int fd = open(kCheckLog, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd < 0) return false;
-        const char* args[] = {kTool, "40", "3070", "3076", 0};
-        check_ = launch(args, fd);
-        close(fd);
-        return check_ > 0;
+        int idle = 0;
+        if (!__atomic_compare_exchange_n(&g_check, &idle, 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return 1;
+        pthread_t t;
+        const bool ok = pthread_create(&t, 0, checkThread, 0) == 0;
+        if (ok) pthread_detach(t);
+        if (!ok) { __atomic_store_n(&g_check, 0, __ATOMIC_RELEASE); return -1; }
+        return 0;
     }
     void caption(const char* status) {
         char t[96];
@@ -171,21 +214,19 @@ class MINIAmbient : public bmw::PluginApp {
             for (unsigned k = 0; k < 6; ++k)
                 n += snprintf(text + n, sizeof text - n, "%s %u %u %u %u\n", kSetKey[s], k + 1, colour_[s][k][0], colour_[s][k][1], colour_[s][k][2]);
         bool ok = savePersistentBytes(kApply, reinterpret_cast<const unsigned char*>(text), static_cast<size_t>(n));
-        const bool checking = ok && startCheck();
+        const int c = ok ? startCheck() : -1;
         draw(!ok ? ko::pick("Could not save", "저장 실패")
-                 : checking ? ko::pick("Saved - checking the BDC (read only), result on the next press", "저장됨 · BDC 확인 중(읽기만) — 10초 뒤 아무 버튼")
-                            : ko::pick("Saved - the BDC check did not start", "저장됨 · BDC 확인을 못 띄움"));
+                 : c == 0 ? ko::pick("Saved - checking the BDC (read only), result on the next press", "저장됨 · BDC 확인 중(읽기만) — 10초 뒤 아무 버튼")
+                 : c == 1 ? ko::pick("The BDC check is still running", "BDC 확인이 아직 도는 중 — 잠시 뒤 아무 버튼")
+                          : ko::pick("Saved - the BDC check did not start", "저장됨 · BDC 확인을 못 띄움"));
         return true;
     }
 
 public:
     MINIAmbient(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned min,
                 bmw::RHMIInterfaceVersion v, const bmw::Bundle& cfg, const bmw::Bundle& res)
-        : PluginApp(d, name, maj, min, v, cfg, res), set_(0), slot_(0), check_(-1) { memcpy(colour_, kDefaults, sizeof colour_); result_[0] = 0; }
-    virtual bool onFinalize() {
-        if (check_ > 0) kill(check_, SIGTERM);   // 확인이 남아 있으면 끝냄(읽기만 하는 짧은 작업)
-        return true;
-    }
+        : PluginApp(d, name, maj, min, v, cfg, res), set_(0), slot_(0) { memcpy(colour_, kDefaults, sizeof colour_); result_[0] = 0; }
+    virtual bool onFinalize() { return true; }   // 도는 확인은 스스로 끝남(읽기 두 번, 각 2초 한도)
     virtual bool onInit() {
         typedef bmw::Delegate<bool, const bmw::Parcel&> Action;
         Action a; a.m_obj = this;

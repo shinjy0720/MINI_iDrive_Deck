@@ -17,6 +17,7 @@ typedef struct { int __w[32]; } pthread_attr_t;
 #define PTHREAD_MUTEX_INITIALIZER { (int)0x80000000, 0xffffffffu }
 int pthread_create(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
 int pthread_join(pthread_t, void **);
+int pthread_detach(pthread_t);   /* 12/22: MINIAmbient's BDC check thread */
 int pthread_mutex_init(pthread_mutex_t *, const pthread_mutexattr_t *);
 int pthread_mutex_lock(pthread_mutex_t *);
 int pthread_mutex_unlock(pthread_mutex_t *);
