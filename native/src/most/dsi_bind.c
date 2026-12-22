@@ -8,6 +8,8 @@
 
 struct most_dsi most_dsi;
 static int bound;   /* 0 not tried, 1 bound, -1 failed */
+static char dsi_error[160];   /* the loader's reason when the library did not load */
+const char *most_dsi_error(void) { return dsi_error; }
 
 #ifdef MOST_HOST
 int most_dsi_bind(void)
@@ -50,7 +52,15 @@ int most_dsi_bind(void)
     bound = -1;
     lib = dlopen("libsys_dsi_base.cpp-ne.so.4", RTLD_NOW | RTLD_GLOBAL);
     if (!lib) lib = dlopen("/opt/sys/lib/libsys_dsi_base.cpp-ne.so.4", RTLD_NOW | RTLD_GLOBAL);
-    if (!lib) { static const char e[] = "MOST unavailable: no DSI library\n"; write(2, e, sizeof e - 1); return -1; }
+    if (!lib) {
+        static const char e[] = "MOST unavailable: no DSI library\n";
+        const char *why = dlerror();   /* 12/22: the car said only 'no DSI library' when run over SSH */
+        size_t k = 0;
+        while (why && why[k] && k + 1 < sizeof dsi_error) { dsi_error[k] = why[k]; k++; }
+        dsi_error[k] = 0;
+        write(2, e, sizeof e - 1);
+        return -1;
+    }
     typedef char table_matches_names[sizeof most_dsi == sizeof names ? 1 : -1];
     (void)sizeof(table_matches_names);
     for (i = 0; i < sizeof names / sizeof names[0]; ++i) {

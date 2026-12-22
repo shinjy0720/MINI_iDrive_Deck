@@ -35,6 +35,8 @@ struct most_dsi {
 extern struct most_dsi most_dsi;
 /* Fills most_dsi once. 0 when every function was found; -1 (and an empty table) otherwise. */
 int most_dsi_bind(void);
+/* The loader's reason when most_dsi_bind found no DSI library ("" otherwise). */
+const char *most_dsi_error(void);
 
 #ifdef MOST_HOST
 /* Host builds link a fake DSI with these names, and a hook that decides whether binding succeeds. */
