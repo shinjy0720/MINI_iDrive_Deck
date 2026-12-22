@@ -185,6 +185,10 @@ int main(int argc, char **argv)
     if (orc != MOST_UP) {
         out("bdc read: the MOST tunnel did not open (%s)",
             orc == MOST_NO_LIBRARY ? "no DSI library" : orc == MOST_NO_TARGET ? "no diagnosis tunnel on this car's MOST" : "no MOST server");
+        if (orc == MOST_NO_LIBRARY) {
+            const char *lp = getenv("LD_LIBRARY_PATH");
+            out("bdc read: loader: %s; LD_LIBRARY_PATH=%s", most_dsi_error()[0] ? most_dsi_error() : "?", lp ? lp : "(none)");
+        }
         most_close();
         out("bdc read: done");
         return 1;

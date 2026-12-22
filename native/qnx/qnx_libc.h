@@ -161,7 +161,7 @@ long lround(double); double modf(double, double *); double sin(double); double c
 #define RTLD_LAZY 0x0001
 #define RTLD_NOW 0x0002
 #define RTLD_GLOBAL 0x0200   /* ID6 Apps collector: dlopen(.., 0x202) */
-void *dlopen(const char *, int); void *dlsym(void *, const char *);
+void *dlopen(const char *, int); void *dlsym(void *, const char *); char *dlerror(void);   /* 12/22: why the DSI library did not load */
 #ifdef __cplusplus
 }
 #endif
