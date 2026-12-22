@@ -57,6 +57,8 @@ jobs:
           echo "UPSTREAM_TAG=$UP" >> "$GITHUB_ENV"
 
       - name: Build the Korean plugins (clang, no QNX SDK)
+        env:
+          GAUGE_TAG: ${{ github.event.inputs.tag || 'gauge-pr' }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq clang lld llvm >/dev/null
           clang --version | head -1
