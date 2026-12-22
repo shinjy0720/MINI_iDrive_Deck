@@ -1,7 +1,11 @@
+**한국어** · [English](README.en.md)
+
 # MINI iDrive Deck
 
 BMW/MINI NBT Evo iDrive 센터 화면용 게이지 앱(ID6 Apps)의 **MINI GP 스타일 한글판** 빌드와 릴리스.
 설치는 [MINI Custom App Installer](https://github.com/shinjy0720/MINI-Custom-App-Installer) 앱의 'iDrive 게이지' 탭에서 합니다(이 레포의 `gauge-*` 릴리스를 받음).
+
+- **지금 릴리스: gauge-v45** (2026-12-22) · 원작 ID6 Apps v0.7.20 바탕
 
 ## 들어 있는 앱 (게이지 4종 + 엠비언트)
 - 실시간 게이지 (BoostDeck)
@@ -39,15 +43,18 @@ F56 LCI(2021~) 엠비언트 12색 — **라운지 6색(MID·GREEN)** 과 **스�
 - 조사 도구 `ambient-bdc-qnx`(같은 패키지, 읽기만): 설치 앱의 'BDC·헤드유닛 읽기'와 '천장 토글 시험'이 헤드유닛에서 돌림 — 헤드유닛 MOST 진단 통로로 BDC 코딩을 UDS 22 로 읽거나(`ambient-bdc-qnx`), MOST C0.0A 값 변화를 기록(`ambient-bdc-qnx watch`). 코드 `native/src/tools/ambient_bdc.c`, 통로 `native/src/most/`(ID6 Apps, MIT).
 - 저장: `/var/opt/hmi/data/ID5/MINIAmbient.prefs` (다음에 열어도 그대로).
 
-**지금 상태**
-- 차 조명에 실제로 쓰지는 않음: '적용'은 `/var/opt/hmi/data/ID5/MINIAmbient.apply` 요청 파일만 남김("저장됨 · 차에 쓰기는 BDC 확인 뒤").
-- 토글 칸 순정 RGB 는 공개 자료가 없어 **추정값**.
-- 목표: '적용'하면 BDC 코딩(컬러 표)에 써서 **다음에 바꿀 때까지 계속 유지**(플러그인을 안 켜도, 재시동·재부팅 뒤에도). 게이지처럼 켰을 때만 도는 방식이 아님.
+**지금 상태 (12/22)**
+- '적용'은 아직 차 조명에 쓰지 않음: `/var/opt/hmi/data/ID5/MINIAmbient.apply` 요청 파일만 남김.
+- **BDC 색 표 위치 확인**(F56 BDC, CAFD 000017BE v083·085 — 사용자 실차 코딩과 [OpenCAFDMap](https://github.com/shamair28/OpenCAFDMap)(MIT) 이름 표로 맞춤):
+  - `AMBIENTE_MODUS` = 3070 바이트 107 (출고 06 RGB mit Toggle → 07 RGB Layering mit Toggel 이면 표의 RGB 로 토글)
+  - 3076 LciMasterColor = 토글 칸 12개의 RGB: 칸 1~10 은 `(n−1)×21` 부터 GROUP_0, LAYER_1~6 (각 3바이트), 칸 11·12 는 GROUP_0 210·216, LAYER_1 228·240
+  - BimmerUtility 로 MODUS 05 + 9번 칸 RGB 를 넣어 실제로 색이 바뀌는 것 확인
+- gauge-v45: 조사 도구가 3070~3076 을 먼저 읽음 — 헤드유닛 MOST 진단 통로로 BDC 가 읽히는지 확인 중.
 
 **다음 단계**
-1. 설치 앱 'BDC·헤드유닛 읽기 (엠비언트 조사)'(v3.2.20~): BDC(0x40)·헤드유닛(0x63) 코딩 DID 와 헤드유닛 파일의 엠비언트 항목을 읽기만 함. 라운지·스포츠에서 토글 색을 바꿔 가며 몇 번 읽어 비교.
-2. 컬러 표 위치·순정 값 확인 → 순정 값으로 교체, 원래 값 백업 + 되돌리기를 갖춘 '차에 쓰기' 추가(바디 컨트롤러에 쓰는 첫 기능이라 따로 확인 뒤).
-3. 실차에서 흰색·노랑 같은 색이 틀어지면 차에 맞춘 보정.
+1. 설치 앱 'BDC·헤드유닛 읽기'로 3070·3076 이 헤드유닛에서 읽히는지 확인.
+2. 읽히면 '적용' = 원래 값 백업 → 고른 12칸 RGB + MODUS 07 쓰기 → 다시 읽어 확인, '원래대로' = 백업 쓰기. 어댑터 없이 iDrive 화면에서.
+3. 화면을 라운지·스포츠 묶음 대신 토글 칸 1~12 로(07 에서 몇 칸을 도는지 실차 확인 뒤).
 
 구성: `tools/ambient/ambient_layout.py`(배치·그림 번호), `ambient_art.py`(그림 → `MINIAmbient_Pics.zip`, 로컬에서 돌려 커밋), `ambient_app.py`(manifest·화면 XML, CI), `native/src/plugins/ambient.cpp`(프로그램).
 
@@ -59,8 +66,10 @@ F56 LCI(2021~) 엠비언트 12색 — **라운지 6색(MID·GREEN)** 과 **스�
 - `tools/gauge/check.py` — 만든 패키지 점검(동작·모델·그림 번호, 이미지 크기, 한글판 프로그램 포함) — CI 에서 릴리스 전에
 - `tools/gauge/preview.py` — 화면 사진(README) 만들기
 - `native/` — 한글판 게이지 프로그램(원작 소스를 고쳐 clang 으로 빌드, `native/README.md`)
-- `.github/workflows/gauge-release.yml` — 수동 실행, 태그 `gauge-v<번호>`
+- `.github/workflows/gauge-release.yml` — 수동 실행, 태그 `gauge-v<번호>`. PR 이면 빌드·검사만(릴리스 없음) — 초록이면 합침
+- `tools/preflight.sh` — 로컬 사전 점검(native 빌드, 원작을 받을 수 있으면 패키지 빌드·검사)
 
 ## 크레딧
 원작: [ID6 Apps](https://github.com/inotbarnacle/ID6_apps_prerelease) (inotbarnacle), MIT. 네 앱의 프로그램(.so)은 원작 소스를 고쳐 다시 빌드하고(`native/`),
 진단 작업 프로그램(-qnx)은 원작 그대로 씁니다.
+BDC 코딩 항목 이름·위치: OpenCAFDMap(shamair28, MIT)의 사실만 참고 — BMW CAFD 파일·내용은 레포에 넣지 않습니다.
