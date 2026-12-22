@@ -164,6 +164,96 @@ static int watch(int secs, unsigned key)
     return 0;
 }
 
+/* ---- rewrite: 같은 값 다시 쓰기 시험 (12/22, 사용자 승인) ----
+ * 코딩 블록 하나를 읽고, 확장 세션(10 03)에서 읽은 바이트를 그대로 2E 로 써 보고, 다시 읽어 같은지 본다. 값이 바뀌지 않으니
+ * 받아들여져도 차는 그대로; 거절이면 그 코드(33 보안, 22 조건, 7F 세션, 31 범위 …)가 쓰기에 필요한 절차를 알려 준다.
+ * 코딩 지우기 루틴(31 01 0F01)·보안 인증(27)·서명(37FD/37FE)은 하지 않는다. 쓰기 전과 뒤가 다르면 그 즉시 원래 바이트를 한 번 더 쓴다. */
+static void hexout(const char *what, const uint8_t *d, size_t n)
+{
+    char hx[1550];
+    size_t k, o = 0;
+    for (k = 0; k < n && o + 4 < sizeof hx; k++) o += (size_t)snprintf(hx + o, sizeof hx - o, "%02x ", d[k]);
+    hx[o] = 0;
+    out("%s (%u): %s", what, (unsigned)n, hx);
+}
+
+static const char *rc_name(enum most_rc r)
+{
+    return r == MOST_TIMEOUT ? "no answer" : r == MOST_NOROUTE ? "the tunnel refused the request" : r == MOST_CLOSED ? "the tunnel closed" : "?";
+}
+
+static size_t read_did(unsigned ecu, unsigned did, uint8_t *out_buf, size_t cap)
+{
+    static uint8_t resp[MOST_INNER_MAX];
+    uint8_t rq[3] = { 0x22, (uint8_t)(did >> 8), (uint8_t)did };
+    size_t len = 0, n;
+    enum most_rc r = most_request_wait((uint8_t)ecu, rq, 3, resp, sizeof resp, &len, 2000);
+    if (r != MOST_REPLY) { out("rewrite: read %04x: %s", did, rc_name(r)); return 0; }
+    if (len < 3 || resp[0] != 0x62) { out("rewrite: read %04x refused %02x", did, len >= 3 ? resp[2] : 0); return 0; }
+    n = len - 3 < cap ? len - 3 : cap;
+    memcpy(out_buf, resp + 3, n);
+    return n;
+}
+
+static int write_did(unsigned ecu, unsigned did, const uint8_t *d, size_t n)
+{
+    static uint8_t rq[3 + 296], resp[MOST_INNER_MAX];
+    size_t len = 0;
+    enum most_rc r;
+    if (n > 296) { out("rewrite: %u bytes is too long for one request", (unsigned)n); return -1; }
+    rq[0] = 0x2E; rq[1] = (uint8_t)(did >> 8); rq[2] = (uint8_t)did;
+    memcpy(rq + 3, d, n);
+    r = most_request_wait((uint8_t)ecu, rq, 3 + n, resp, sizeof resp, &len, 5000);
+    if (r != MOST_REPLY) { out("rewrite: write %04x: %s", did, rc_name(r)); return -1; }
+    hexout("rewrite: write answer", resp, len);
+    if (len >= 3 && resp[0] == 0x6E) return 0;
+    if (len >= 3 && resp[0] == 0x7F) {
+        const unsigned c = resp[2];
+        out("rewrite: the BDC refused the write: %02x (%s)", c,
+            c == 0x33 ? "securityAccessDenied - needs 27 security access" : c == 0x22 ? "conditionsNotCorrect" :
+            c == 0x7F || c == 0x7E ? "not in this session" : c == 0x31 ? "requestOutOfRange" : c == 0x13 ? "wrong length" :
+            c == 0x72 ? "generalProgrammingFailure" : c == 0x11 ? "service not supported" : "see ISO 14229");
+        return (int)c;
+    }
+    return -1;
+}
+
+static int rewrite(unsigned ecu, unsigned did)
+{
+    static uint8_t before[MOST_INNER_MAX], after[MOST_INNER_MAX], resp[64];
+    size_t nb, na, len = 0;
+    int w;
+    enum most_open_rc orc;
+    out("rewrite: start %02x %04x (read, 10 03, write the same bytes back, read again; no erase, no security access, no signature)", ecu, did);
+    orc = most_open(5000);
+    if (orc != MOST_UP) { out("rewrite: the MOST tunnel did not open"); most_close(); out("rewrite: done"); return 1; }
+    nb = read_did(ecu, did, before, sizeof before);
+    if (!nb) { most_close(); out("rewrite: done"); return 1; }
+    hexout("rewrite: before", before, nb);
+    {
+        const uint8_t ext[2] = { 0x10, 0x03 };
+        enum most_rc r = most_request_wait((uint8_t)ecu, ext, 2, resp, sizeof resp, &len, 2000);
+        if (r == MOST_REPLY) hexout("rewrite: 10 03 answer", resp, len); else out("rewrite: 10 03: %s", rc_name(r));
+    }
+    w = write_did(ecu, did, before, nb);
+    na = read_did(ecu, did, after, sizeof after);
+    if (na) hexout("rewrite: after", after, na);
+    if (na != nb || memcmp(before, after, nb)) {
+        out("rewrite: AFTER DIFFERS FROM BEFORE - writing the original bytes once more");
+        write_did(ecu, did, before, nb);
+        na = read_did(ecu, did, after, sizeof after);
+        out("rewrite: %s", na == nb && !memcmp(before, after, nb) ? "the original is back" : "STILL DIFFERENT - restore the coding with BimmerUtility");
+    } else out("rewrite: after = before");
+    {
+        const uint8_t def[2] = { 0x10, 0x01 };
+        most_request_wait((uint8_t)ecu, def, 2, resp, sizeof resp, &len, 2000);
+    }
+    out("rewrite: result: %s", w == 0 ? "WRITE ACCEPTED" : w > 0 ? "write refused (see the code above)" : "no answer to the write");
+    most_close();
+    out("rewrite: done");
+    return w == 0 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     struct range rs[32];
@@ -172,6 +262,8 @@ int main(int argc, char **argv)
     enum most_open_rc orc;
     if (argc >= 2 && !strcmp(argv[1], "watch"))
         return watch(argc >= 3 ? atoi(argv[2]) : 120, argc >= 4 ? (unsigned)strtoul(argv[3], 0, 16) : 0);
+    if (argc >= 4 && !strcmp(argv[1], "rewrite"))
+        return rewrite((unsigned)strtoul(argv[2], 0, 16), (unsigned)strtoul(argv[3], 0, 16));
     for (i = 1; i + 2 < (unsigned)argc && rn < 32; i += 3) {
         rs[rn].ecu = (unsigned)strtoul(argv[i], 0, 16);
         rs[rn].from = (unsigned)strtoul(argv[i + 1], 0, 16);
