@@ -224,27 +224,60 @@ static int rewrite(unsigned ecu, unsigned did)
     size_t nb, na, len = 0;
     int w;
     enum most_open_rc orc;
-    out("rewrite: start %02x %04x (read, 10 41 / 10 03, write the same bytes back, read again; no erase, no security access, no signature)", ecu, did);
+#ifndef GAUGE_TAG
+#define GAUGE_TAG "gauge-?"
+#endif
+    out("rewrite: tool %s (%s %s)", GAUGE_TAG, __DATE__, __TIME__);
+    out("rewrite: start %02x %04x (read; try several session chains with 3E keep-alive; write the same bytes back; read again; no erase, no security access, no signature)", ecu, did);
     orc = most_open(5000);
     if (orc != MOST_UP) { out("rewrite: the MOST tunnel did not open"); most_close(); out("rewrite: done"); return 1; }
     nb = read_did(ecu, did, before, sizeof before);
+    if (!nb) {
+        /* 12/22: 한 번은 BDC 가 첫 읽기에 답을 안 했다(no answer). 몇 번 더. */
+        unsigned retry;
+        for (retry = 0; retry < 4 && !nb; retry++) { out("rewrite: read retry %u", retry + 1); nb = read_did(ecu, did, before, sizeof before); }
+    }
     if (!nb) { most_close(); out("rewrite: done"); return 1; }
     hexout("rewrite: before", before, nb);
-    /* 12/22 실차: 10 03 에서 2E 는 7f 2e 22 (엔진 켜짐) → 코딩 세션 10 41 먼저, 안 되면 10 03. 세션마다 같은 바이트를 한 번씩. */
+    /* 12/22 실차: 10 03 에서 2E 는 7f 2e 22, 10 41 진입도 7f 10 22. 세션 순서·3E 유지를 바꿔 가며 같은 바이트를 써 본다. 받아들여지면 멈춘다.
+     * chain: 세션 요청들을 차례로 보내고(각 50 응답 확인), 3E 한 번 뒤 2E. 어느 것이 되는지 본다. */
     w = -1;
     {
-        static const uint8_t sess[2] = { 0x41, 0x03 };
-        unsigned k;
-        for (k = 0; k < 2 && w != 0; k++) {
-            uint8_t rq[2] = { 0x10, sess[k] };
-            char what[40];
-            enum most_rc r = most_request_wait((uint8_t)ecu, rq, 2, resp, sizeof resp, &len, 2000);
-            snprintf(what, sizeof what, "rewrite: 10 %02x answer", sess[k]);
-            if (r != MOST_REPLY) { out("rewrite: 10 %02x: %s", sess[k], rc_name(r)); continue; }
-            hexout(what, resp, len);
-            if (len < 2 || resp[0] != 0x50) { out("rewrite: session %02x refused", sess[k]); continue; }
-            out("rewrite: writing the same bytes in session %02x", sess[k]);
+        /* 각 체인: 보낼 10 xx 세션들(0 끝) */
+        static const uint8_t chains[][3] = {
+            { 0x03, 0x00, 0x00 },        /* 확장 세션만 (기준) */
+            { 0x03, 0x41, 0x00 },        /* 확장 → 코딩 세션 */
+            { 0x41, 0x00, 0x00 },        /* 코딩 세션 바로 */
+        };
+        unsigned c;
+        for (c = 0; c < sizeof chains / sizeof chains[0] && w != 0; c++) {
+            unsigned j; int ok_chain = 1;
+            char label[32] = "rewrite: chain";
+            for (j = 0; j < 3 && chains[c][j]; j++) {
+                uint8_t rq[2] = { 0x10, chains[c][j] };
+                char what[40];
+                enum most_rc r = most_request_wait((uint8_t)ecu, rq, 2, resp, sizeof resp, &len, 2000);
+                snprintf(what, sizeof what, "rewrite: 10 %02x answer", chains[c][j]);
+                if (r != MOST_REPLY) { out("rewrite: 10 %02x: %s", chains[c][j], rc_name(r)); ok_chain = 0; break; }
+                hexout(what, resp, len);
+                if (len < 2 || resp[0] != 0x50) { out("rewrite: session %02x refused", chains[c][j]); ok_chain = 0; break; }
+            }
+            (void)label;
+            if (!ok_chain) continue;
+            {   /* 3E TesterPresent 로 세션을 살려 두고 바로 쓴다 */
+                const uint8_t tp[2] = { 0x3E, 0x00 };
+                size_t tl = 0;
+                most_request_wait((uint8_t)ecu, tp, 2, resp, sizeof resp, &tl, 1000);
+            }
+            out("rewrite: writing the same bytes (chain %u: 10 %02x%s%02x)", c, chains[c][0],
+                chains[c][1] ? " 10 " : "", chains[c][1]);
             w = write_did(ecu, did, before, nb);
+            if (w > 0) {   /* 거절 — 왜인지 DTC 를 한 번 읽어 본다(읽기만) */
+                const uint8_t dtc[3] = { 0x19, 0x02, 0xFF };
+                size_t dl = 0;
+                enum most_rc dr = most_request_wait((uint8_t)ecu, dtc, 3, resp, sizeof resp, &dl, 2000);
+                if (dr == MOST_REPLY) hexout("rewrite: 19 02 FF (DTCs)", resp, dl);
+            }
         }
     }
     na = read_did(ecu, did, after, sizeof after);

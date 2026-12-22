@@ -43,7 +43,7 @@ L=(-Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so -l:libsocket.so.
 ls -l out/*.so
 # 12/20: ambient-bdc-qnx — 엠비언트 조사용 읽기 전용 도구(헤드유닛 MOST 진단 통로로 UDS 22). 실행 파일: 우리 _start(crt_start.S) +
 # src/most(ID6 Apps, MIT) + 헤드유닛의 libc.so.3·libsocket.so.3(DSI 라이브러리가 libsocket 을 씀), 로더 /usr/lib/ldqnx.so.2.
-"${CC[@]}" -Isrc/most -c src/tools/ambient_bdc.c -o out/ambient_bdc.o
+"${CC[@]}" -Isrc/most -DGAUGE_TAG="\"${GAUGE_TAG:-gauge-dev}\"" -c src/tools/ambient_bdc.c -o out/ambient_bdc.o
 clang "${T[@]}" -c crt_start.S -o out/crt_start.o
 U2=$(llvm-nm-18 -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o 2>/dev/null || llvm-nm -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o)
 printf '.text\n' > out/stubs/c2.s
