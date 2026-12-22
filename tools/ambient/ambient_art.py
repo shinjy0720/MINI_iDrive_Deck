@@ -60,8 +60,8 @@ def background():
     frame(d, L.PANEL, fill=(8, 9, 12, 235))
     for i, name in enumerate(L.CH_NAMES):
         x, y, w, h = L.CH_LABEL[i]; d.text((x * SS, (y + h / 2) * SS), name, font=font(KR, 26), fill=(255, 255, 255, 255), anchor="lm")
-        for box, t in ((L.MINUS[i], "−"), (L.PLUS[i], "+")):
-            frame(d, box); text_c(d, box, t, 30)
+        for box, t, size in ((L.MINUS5[i], "−5", 22), (L.MINUS[i], "−", 30), (L.PLUS[i], "+", 30), (L.PLUS5[i], "+5", 22)):
+            frame(d, box); text_c(d, box, t, size)
         tx, ty, tw, th = L.TRACK[i]
         d.rectangle((tx * SS, ty * SS, (tx + tw) * SS, (ty + th) * SS), fill=(60, 62, 68, 255))
     frame(d, L.RESET); text_c(d, L.RESET, "원래대로", 26)

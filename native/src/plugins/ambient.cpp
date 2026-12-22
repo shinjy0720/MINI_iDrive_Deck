@@ -105,7 +105,7 @@ const unsigned M_LINE = 65300, M_SET_FILL = 210, M_SET_TEXT = 212, M_APPLY_FILL 
 const unsigned M_BAR = 217, M_SWATCH = 220, M_OUTLINE = 226;
 const unsigned M_HEX = 240, M_CAP_TOGGLE = 243, M_VALUE = 244;
 // 동작
-const unsigned A_SET = 30, A_MINUS = 40, A_SLOT = 50, A_RESET = 60, A_APPLY = 61;
+const unsigned A_SET = 30, A_MINUS = 40, A_SLOT = 50, A_RESET = 60, A_APPLY = 61, A_STEP5 = 70;   // A_STEP5 + 2*채널: −5, +1: +5
 
 unsigned level(unsigned v) { return (v + 42) / 85; }   // 4단계(0·85·170·255) — tools/ambient/ambient_layout.py LEVELS 와 같음
 }
@@ -227,6 +227,9 @@ public:
         ON(A_MINUS, step<0, -1>); ON(A_MINUS + 1, step<0, 1>);
         ON(A_MINUS + 2, step<1, -1>); ON(A_MINUS + 3, step<1, 1>);
         ON(A_MINUS + 4, step<2, -1>); ON(A_MINUS + 5, step<2, 1>);
+        ON(A_STEP5, step<0, -5>); ON(A_STEP5 + 1, step<0, 5>);
+        ON(A_STEP5 + 2, step<1, -5>); ON(A_STEP5 + 3, step<1, 5>);
+        ON(A_STEP5 + 4, step<2, -5>); ON(A_STEP5 + 5, step<2, 5>);
         ON(A_SLOT, pickSlot<0>); ON(A_SLOT + 1, pickSlot<1>); ON(A_SLOT + 2, pickSlot<2>);
         ON(A_SLOT + 3, pickSlot<3>); ON(A_SLOT + 4, pickSlot<4>); ON(A_SLOT + 5, pickSlot<5>);
         ON(A_RESET, reset); ON(A_APPLY, apply);
