@@ -224,18 +224,29 @@ static int rewrite(unsigned ecu, unsigned did)
     size_t nb, na, len = 0;
     int w;
     enum most_open_rc orc;
-    out("rewrite: start %02x %04x (read, 10 03, write the same bytes back, read again; no erase, no security access, no signature)", ecu, did);
+    out("rewrite: start %02x %04x (read, 10 41 / 10 03, write the same bytes back, read again; no erase, no security access, no signature)", ecu, did);
     orc = most_open(5000);
     if (orc != MOST_UP) { out("rewrite: the MOST tunnel did not open"); most_close(); out("rewrite: done"); return 1; }
     nb = read_did(ecu, did, before, sizeof before);
     if (!nb) { most_close(); out("rewrite: done"); return 1; }
     hexout("rewrite: before", before, nb);
+    /* 12/22 실차: 10 03 에서 2E 는 7f 2e 22 (엔진 켜짐) → 코딩 세션 10 41 먼저, 안 되면 10 03. 세션마다 같은 바이트를 한 번씩. */
+    w = -1;
     {
-        const uint8_t ext[2] = { 0x10, 0x03 };
-        enum most_rc r = most_request_wait((uint8_t)ecu, ext, 2, resp, sizeof resp, &len, 2000);
-        if (r == MOST_REPLY) hexout("rewrite: 10 03 answer", resp, len); else out("rewrite: 10 03: %s", rc_name(r));
+        static const uint8_t sess[2] = { 0x41, 0x03 };
+        unsigned k;
+        for (k = 0; k < 2 && w != 0; k++) {
+            uint8_t rq[2] = { 0x10, sess[k] };
+            char what[40];
+            enum most_rc r = most_request_wait((uint8_t)ecu, rq, 2, resp, sizeof resp, &len, 2000);
+            snprintf(what, sizeof what, "rewrite: 10 %02x answer", sess[k]);
+            if (r != MOST_REPLY) { out("rewrite: 10 %02x: %s", sess[k], rc_name(r)); continue; }
+            hexout(what, resp, len);
+            if (len < 2 || resp[0] != 0x50) { out("rewrite: session %02x refused", sess[k]); continue; }
+            out("rewrite: writing the same bytes in session %02x", sess[k]);
+            w = write_did(ecu, did, before, nb);
+        }
     }
-    w = write_did(ecu, did, before, nb);
     na = read_did(ecu, did, after, sizeof after);
     if (na) hexout("rewrite: after", after, na);
     if (na != nb || memcmp(before, after, nb)) {
