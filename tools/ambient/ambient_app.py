@@ -40,6 +40,7 @@ M_BAR, M_SWATCH, M_OUTLINE = 217, 220, 226
 M_HEX, M_CAP_TOGGLE, M_VALUE = 240, 243, 244
 # 동작 번호
 A_SET, A_MINUS, A_PLUS, A_SLOT, A_RESET, A_APPLY = 30, 40, 41, 50, 60, 61
+A_MINUS5, A_PLUS5 = 70, 71   # 12/22: ±5 (70 + 2*채널, 71 + 2*채널)
 
 
 def props(e, box, selectable=None):
@@ -61,6 +62,7 @@ def xml():
     acts = ET.SubElement(app, "actions")
     ET.SubElement(acts, "hmiAction", id="10", target="100")
     ids = [A_SET, A_SET + 1] + [A_MINUS + 2 * i for i in range(3)] + [A_PLUS + 2 * i for i in range(3)] + \
+          [A_MINUS5 + 2 * i for i in range(3)] + [A_PLUS5 + 2 * i for i in range(3)] + \
           [A_SLOT + k for k in range(6)] + [A_RESET, A_APPLY]
     for a in sorted(ids):
         ET.SubElement(acts, "raAction", id=str(a))
@@ -117,7 +119,8 @@ def xml():
     # 12/22 실차: 막대 터치용 투명 버튼 156개(gauge-v34~)를 넣으면 그 뒤 버튼(−/+, 색 칸, 원래대로, 적용)이 전부 안 눌림 —
     # 한 화면 버튼 수 한도로 보임(다른 게이지 화면은 4~8개). 터치 칸은 뺌, 값은 −/+ 1씩.
     for i in range(3):
-        button(A_MINUS + 2 * i, L.MINUS[i]); button(A_PLUS + 2 * i, L.PLUS[i])
+        button(A_MINUS5 + 2 * i, L.MINUS5[i]); button(A_MINUS + 2 * i, L.MINUS[i])
+        button(A_PLUS + 2 * i, L.PLUS[i]); button(A_PLUS5 + 2 * i, L.PLUS5[i])
     for k in range(6):
         button(A_SLOT + k, L.SWATCH[k])
     button(A_RESET, L.RESET); button(A_APPLY, L.APPLY)
