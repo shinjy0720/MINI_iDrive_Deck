@@ -7,6 +7,9 @@ name: Build iDrive gauge release
 # 를 만들어 이 레포(MINI_iDrive_Deck)의 gauge-* 릴리스로 발행한다. (2026-12-19 설치 앱 레포에서 옮겨 옴)
 # 앱의 'iDrive 게이지' 탭이 gauge-* 최신 릴리스에서 받아 설치한다.
 on:
+  # 12/22: a pull request to main builds and checks the packages the same way and publishes nothing (merge when it is green)
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -26,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # 입력값은 스크립트에 직접 넣지 않고 환경변수로 넘긴다(따옴표·여러 줄 값이 스크립트를 깨지 않게)
-      IN_UPSTREAM_TAG: ${{ github.event.inputs.upstream_tag }}
+      IN_UPSTREAM_TAG: ${{ github.event.inputs.upstream_tag || 'v0.7.20' }}  # a pull request: the numbers our GP images follow
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +70,7 @@ jobs:
           echo "== dist ==" ; ls -l dist
 
       - name: Publish gauge release
+        if: ${{ github.event_name != 'pull_request' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag }}
