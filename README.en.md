@@ -37,7 +37,7 @@ A screen to pick an RGB colour for each slot of the F56 LCI (2021+) ambient ligh
 
 - Top: lounge / sport groups. Top right: the slot picked now.
 - Left: a preview of the round centre-display ring + colour code (HEX) and RGB numbers.
-- Right: red, green and blue — **−/+ step by 1** (controller or touch), **touching a bar sets that value (steps of 5)**. Bar cells are touch only, the controller skips them. The iDrive has no drag widget, so bars cannot be dragged.
+- Right: red, green and blue — **−/+ step by 1** (controller or touch); the bars show the value. gauge-v48 removed touching the bars (156 invisible buttons) — over the per-screen button limit, every button after them stopped working (car, 12/22).
 - Bottom: toggle slots 1–6 of this group, 'original' (this slot's stock colour), 'apply'.
 - The picked colour tints the ring, the selected group button, 'apply' and the title line (dark text on light colours). The iDrive cannot draw at run time, so colour images are pre-drawn with 4 levels per channel (64 colours; the image pack must stay under 800 kB to show in a car, gauge-v40) — you see the nearest colour, the numbers are exact.
 - Probe `ambient-bdc-qnx` (same package, read only): run on the head unit by the installer's 'Read BDC and head unit' and 'roof toggle test' — reads BDC coding with UDS 22 through the head unit's MOST diagnosis tunnel (`ambient-bdc-qnx`), or logs MOST C0.0A changes (`ambient-bdc-qnx watch`). Code `native/src/tools/ambient_bdc.c`, tunnel `native/src/most/` (ID6 Apps, MIT).
