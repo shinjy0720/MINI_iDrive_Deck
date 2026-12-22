@@ -26,9 +26,9 @@
 #define MOST_ROUTINE     0x0F0B
 #define MOST_DIAG_SRC    0x63
 
-#define REQ_MAX          16
+#define REQ_MAX          300    /* 12/22: a whole coding block (2E 3076 + 252 bytes) for the ambient rewrite test */
 #define REPLY_CAP_DEF    64     /* most_request's reply cap */
-#define FRAME_MAX        80     /* 9 header bytes and the inner request */
+#define FRAME_MAX        (9 + REQ_MAX)   /* 9 header bytes and the inner request */
 #define JOIN_STEP_MS     50
 #define JOIN_MAX_MS      3000
 #define PENDING_TOTAL_MS 5000   /* responsePending may stretch one request this long in all */
@@ -121,6 +121,7 @@ static enum uds_result uds_check(const uint8_t *req, size_t req_len, const uint8
     if (req[0] == 0x22) echo = 2;
     else if (req[0] == 0x01 || req[0] == 0x19) echo = 1;   /* the PID, the subfunction */
     else if (req[0] == 0x2C || req[0] == 0x2F) echo = req_len > 3 ? 3 : 2;
+    else if (req[0] == 0x2E) echo = 2;   /* 12/22: WriteDataByIdentifier echoes the DID */
     if (echo && (req_len < 1 + echo || resp_len < 1 + echo || memcmp(req + 1, resp + 1, echo)))
         return UDS_MISMATCH;
     return UDS_POSITIVE;
