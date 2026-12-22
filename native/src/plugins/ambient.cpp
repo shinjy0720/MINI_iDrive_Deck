@@ -91,8 +91,8 @@ void* checkThread(void*) {
     return 0;
 }
 const unsigned char kDefaults[2][6][3] = {
-    {{235,240,254},{60,230,170},{0,200,210},{30,90,254},{150,90,254},{254,90,180}},   // tools/ambient/ambient_layout.py DEFAULTS
-    {{254,20,20},{254,110,0},{254,190,0},{40,220,60},{20,70,254},{220,0,200}}};
+    {{47,254,148},{60,105,254},{254,119,180},{254,190,0},{160,190,0},{77,254,64}},   // tools/ambient/ambient_layout.py DEFAULTS (실차 3076 GROUP_0, 12/22)
+    {{254,22,0},{254,50,0},{171,160,0},{53,254,230},{24,147,254},{254,254,254}}};
 const char* const kSetName[2] = {"라운지", "스포츠"};
 const char* const kSetKey[2] = {"lounge", "sport"};
 // 그림
