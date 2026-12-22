@@ -22,14 +22,7 @@ RESET = (780, 348, 190, 56)
 APPLY = (990, 348, 190, 56)
 CAP_TOGGLE = (640, 16, 590, 44)
 HEX_BOX = (RING_CX - 78, RING_CY - 22, 170, 44)
-BAR_STEPS = 51                    # 0..255 를 5 단위
-# 막대 위치 터치(터치 전용, 컨트롤러는 건너뜀): 줄마다 52칸, 칸 k = 값 k*5. 끝 칸은 막대 밖 10px 까지.
-def touch_cells(i):
-    tx, _, tw, _ = TRACK[i]; y = CH_Y[i]
-    edges = [tx + round(k * tw / (BAR_STEPS + 1)) for k in range(BAR_STEPS + 2)]
-    edges[0] -= 10; edges[-1] += 10
-    return [(edges[k], y, edges[k + 1] - edges[k], 52) for k in range(BAR_STEPS + 1)]
-
+BAR_STEPS = 51                    # 막대 그림 단계(0..255 를 5 단위)
 # 순정 12색 = 라운지 6(MID·GREEN) + 스포츠 6(SPORT), 천장 토글(BMW 2021 보도자료).
 # 12/22 사용자: 라운지 = 화이트·민트(그린)·터콰이즈(청록)·블루·라일락(퍼플)·핑크 (차분한 쿨톤·파스텔),
 #              스포츠 = 레드·오렌지·옐로(앰버)·그린·블루·마젠타(퍼플) (채도 높은 웜톤·원색). 이 순서로.
