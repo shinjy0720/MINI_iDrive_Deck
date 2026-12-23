@@ -21,7 +21,7 @@ import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
-APPS = ("MINIApps", "MINIAmbient")
+APPS = ("MINIApps",)   # 엠비언트는 게이지 패키지에서 제외(12/23 — 코딩으로 선회)
 DEFAULTS = ("BoostDeck.prefs", "BoostDeck.signals", "ShiftDeck.v2.prefs", "LaunchDeck.prefs")
 AMBIENT_BUTTONS = {"30", "31", "40", "41", "45", "50", "55", "60", "61"}
 STRIP_ACTION_BASE = 0x50010   # merge_apps 와 일치

@@ -218,19 +218,16 @@ def main():
                 picked.append(name)
         if not picked:
             raise SystemExit("KO 대상 앱을 원작에서 찾지 못했습니다: " + ", ".join(ko_apps))
-        # MINI 엠비언트 조명(우리 플러그인, 원작에 없음) — 게이지와 같은 자리에 설치(12/20)
-        ambient_app.build(ko, NATIVE_OUT / "libMINIAmbient.so")
-        picked.append(ambient_app.APP)
-        # 5종을 하나로: MINI APPS(미니 앱스) 병합 앱 — 좌측 스트립으로 덱 전환. 개별 덱 폴더는 워커(-qnx)만 남김
+        # 엠비언트는 게이지 패키지에서 제외(12/23 — 코딩으로 선회). 게이지 4종만 MINI APPS 한 앱으로 병합(좌측 스트립 전환).
         merge_apps.build_miniapps(ko, NATIVE_OUT)
-        picked = ["MINIApps", ambient_app.APP]
+        picked = ["MINIApps"]
         (ko / "_defaults").mkdir()
         for fname, data in mini_defaults().items():
             (ko / "_defaults" / fname).write_bytes(data)
         (ko / "LICENSE").write_text(lic_text, encoding="utf-8")
         (ko / "README-KO.md").write_text(
             "# MINI iDrive 게이지 — GP 스타일 한글판 (%s)\n\n"
-            "실시간 게이지·변속 게이지·런치/가속 타이머·엔진 고장 코드 4종 + 엠비언트 조명(MINIAmbient). 화면 XML 과 이미지를 MINI 용으로 바꿨고,\n"
+            "실시간 게이지·변속 게이지·런치/가속 타이머·엔진 고장 코드 4종을 MINI APPS 한 앱으로(좌측 스트립 전환). 화면 XML 과 이미지를 MINI 용으로 바꿨고,\n"
             "프로그램(.so)·작업 프로그램은 원작 그대로입니다. _defaults/ 는 설치 앱이 차에 설정이 없을 때만 써 주는 기본값.\n"
             "포함(%d): %s.\n\n원작: inotbarnacle/ID6_apps_prerelease (MIT).\n"
             % (label, len(picked), ", ".join(picked)), encoding="utf-8")
