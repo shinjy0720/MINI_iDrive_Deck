@@ -193,10 +193,18 @@ def add_strip(host, idmap, strip):
         ET.SubElement(models, "imageIdModel", id=str(strip["model_on"][i]), imageId=str(STRIP_ICON_IMG_ON + i))
         ET.SubElement(actions, "hmiAction", id=str(strip["action"][i]), target=str(entry_of(i, idmap)))
     for d in range(n):
-        comps = _entry_state(host, entry_of(d, idmap)).find("components")
-        for i in range(n):
-            bt_ = ET.SubElement(comps, "button", id=str(strip["button"][d][i]), action=str(strip["action"][i]),
-                                imageModel=str((strip["model_on"] if i == d else strip["model_off"])[i]))
+        st = _entry_state(host, entry_of(d, idmap))
+        if d:   # 덱 화면 = 실시간(호스트) 화면의 자식 → 탭끼리 오가도 화면이 층층이 쌓이지 않게(형제 이동·부모로 돌아가기)
+            st.set("parentId", str(entry_of(0, idmap)))
+        comps = st.find("components")
+        for i in [d] + [j for j in range(n) if j != d]:
+            # 지금 탭: 동작 없음(자기 화면을 또 쌓지 않음) + 맨 앞 → 화면에 들어오면 포커스가 지금 탭에(빨강 하나만)
+            at = {"id": str(strip["button"][d][i]),
+                  "imageModel": str((strip["model_on"] if i == d else strip["model_off"])[i])}
+            if i != d:
+                at["action"] = str(strip["action"][i])
+            bt_ = ET.Element("button", at)
+            comps.insert(0, bt_) if i == d else comps.append(bt_)
             pr = ET.SubElement(bt_, "properties")
             y = T + i * (H + GAP) + (extra * i) // (n - 1)
             for pid, val in (("20", STRIP_X), ("21", y), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
