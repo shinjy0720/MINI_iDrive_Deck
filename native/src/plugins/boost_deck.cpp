@@ -43,6 +43,11 @@ const unsigned kIdlePollIntervalMs = 250u;
 const unsigned kStaleCheckMs = 250u;
 const unsigned kMostHoldMs = 10000u;   // MOST: 화면 숫자 유지 시간
 const char kCollector[] = DECK_DIR("BoostDeck") "boostdeck-collector-qnx";
+// 12/24: MINI(MOST) 전용 빠른 수집기 — 한 요청에 여러 값(native/src/tools/most_collector.c). 원작 수집기는 HSFZ(gateway-ip 있을 때)와 경고음.
+const char kMostCollector[] = DECK_DIR("BoostDeck") "mini-most-collector-qnx";
+#ifndef X_OK
+#define X_OK 1
+#endif
 const char kPreferences[] = "/var/opt/hmi/data/ID5/BoostDeck.prefs";
 const unsigned kBarCount = 9;
 const unsigned kVerticalSlot = 8;
@@ -375,7 +380,12 @@ void BoostDeck::startVisibleCollector() {
     if (mask & (1u<<BD_ETHANOL)) args[next++]="--ethanol";
     if (diesel_) args[next]="--diesel";
     most_=!strcmp(gateway.transport(),"most");
-    collector_=launch(args,-1);
+    if (most_ && access(kMostCollector,X_OK)==0) {
+        const char *fast[]={kMostCollector,"--signals",selected,diesel_ ? "--diesel" : 0,0};
+        collector_=launch(fast,-1);
+    } else {
+        collector_=launch(args,-1);
+    }
     retry_at_=bd_mono_ms()+2000;
 }
 

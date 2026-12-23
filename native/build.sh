@@ -66,7 +66,9 @@ echo "정의 안 된 이름 점검 OK"
 # src/most(ID6 Apps, MIT) + 헤드유닛의 libc.so.3·libsocket.so.3(DSI 라이브러리가 libsocket 을 씀), 로더 /usr/lib/ldqnx.so.2.
 "${CC[@]}" -Isrc/most -DGAUGE_TAG="\"${GAUGE_TAG:-gauge-dev}\"" -c src/tools/ambient_bdc.c -o out/ambient_bdc.o
 clang "${T[@]}" -c crt_start.S -o out/crt_start.o
-U2=$(llvm-nm-18 -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o 2>/dev/null || llvm-nm -u out/most_*.o out/ambient_bdc.o out/crt_start.o out/rt.o out/rt_s.o)
+# 12/24: mini-most-collector-qnx — MINI 실시간 게이지용 빠른 MOST 수집기(묶음 요청, 읽기만). 같은 _start·src/most·스텁.
+"${CC[@]}" -Isrc/most -DGAUGE_TAG="\"${GAUGE_TAG:-gauge-dev}\"" -c src/tools/most_collector.c -o out/mmc_collector.o
+U2=$(llvm-nm-18 -u out/most_*.o out/ambient_bdc.o out/mmc_collector.o out/crt_start.o out/rt.o out/rt_s.o 2>/dev/null || llvm-nm -u out/most_*.o out/ambient_bdc.o out/mmc_collector.o out/crt_start.o out/rt.o out/rt_s.o)
 printf '.text\n' > out/stubs/c2.s
 for s in $(echo "$U2" | awk 'NF==2{print $2}' | sort -u); do
   case $s in __aeabi_*|__udivmoddi4|__divmoddi4|main) continue;; esac
@@ -78,4 +80,6 @@ mkdir -p out/stubs/exe
 "${LD[@]}" -soname libsocket.so.3 -o out/stubs/exe/libsocket.so.3 out/stubs/e.o
 ld.lld -m armelf --hash-style=sysv -z norelro --no-rosegment -z max-page-size=0x1000 -e _start --image-base=0x100000 -dynamic-linker /usr/lib/ldqnx.so.2 \
   -o out/ambient-bdc-qnx out/crt_start.o out/ambient_bdc.o out/most_*.o out/rt.o out/rt_s.o -Lout/stubs/exe -l:libsocket.so.3 -l:libc.so.3
-ls -l out/ambient-bdc-qnx
+ld.lld -m armelf --hash-style=sysv -z norelro --no-rosegment -z max-page-size=0x1000 -e _start --image-base=0x100000 -dynamic-linker /usr/lib/ldqnx.so.2 \
+  -o out/mini-most-collector-qnx out/crt_start.o out/mmc_collector.o out/most_*.o out/rt.o out/rt_s.o -Lout/stubs/exe -l:libsocket.so.3 -l:libc.so.3
+ls -l out/ambient-bdc-qnx out/mini-most-collector-qnx
