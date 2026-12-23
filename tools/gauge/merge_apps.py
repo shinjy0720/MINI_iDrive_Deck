@@ -120,17 +120,17 @@ def _panel_rect(st):
 # 덱별 '보이는 테두리' bbox(원본 좌표, 배경 이미지 안쪽 실제 선 기준 — 렌더 측정값).
 VISIBLE = {"BoostDeck": (29, 17, 1190, 429), "ShiftDeck": (52, 10, 1155, 429),
            "LaunchDeck": (52, 10, 1155, 429), "EngineCodes": (49, 16, 1140, 418)}
-# 실시간(기본) 배치: 배경 패널 (24,13,1172x420) → (122,33)-(1195,416)
-BASE_X0, BASE_Y0 = 24, 13
-BASE_SX, BASE_SY = (1195 - 122) / 1172.0, (416 - 33) / 420.0
+# 전체(탭 + 게이지) = gauge-v53 변속 게이지 범위 52~1156 × 10~430 (사용자 12/23 — 단독 앱 때와 같은 크기).
+OUTER = (52, 10, 1156, 430)
+STRIP_X, STRIP_W, STRIP_GAP_X = 52, 92, 24          # 탭 줄 x·폭, 탭과 게이지 사이
+STRIP_GAP, STRIP_H = 12, 96                          # 탭 4개: 4×96 + 3×12 = 420 = 세로 범위
+CONTENT = (STRIP_X + STRIP_W + STRIP_GAP_X, OUTER[1], OUTER[2], OUTER[3])   # 덱마다 보이는 테두리를 여기에 맞춤
 
 
 def fit_decks(host):
     """실시간 게이지 배치가 기본. 다른 덱은 '보이는 테두리'를 실시간의 보이는 테두리(상·하·좌·우)에 맞춘다.
     반환: 실시간 보이는 테두리 (L,T,R,B) — 스트립이 이 상·하단을 따른다."""
-    bl, bt, br, bb = VISIBLE["BoostDeck"]
-    L = 122 + (bl - BASE_X0) * BASE_SX; R = 122 + (br - BASE_X0) * BASE_SX
-    T = 33 + (bt - BASE_Y0) * BASE_SY;  B = 33 + (bb - BASE_Y0) * BASE_SY
+    L, T, R, B = CONTENT
     for (name, base, entry) in DECKS:
         st = _entry_state(host, base + entry)
         l, t, r, bm = VISIBLE[name]
@@ -158,9 +158,7 @@ def fit_decks(host):
 def add_strip(host, band):
     """각 덱 진입 상태 좌측에 스트립 버튼(band=(T,B) 세로 범위에 4탭). 콘텐츠는 fit_decks 로 이미 맞춰짐."""
     T, B = band
-    GAP = 10
-    H = round((B - T - (len(DECKS) - 1) * GAP) / len(DECKS))
-    W = 92
+    GAP, H, W = STRIP_GAP, STRIP_H, STRIP_W
     models, actions = host.find("models"), host.find("actions")
     have_m = {m.get("id") for m in models}
     for i in range(len(DECKS)):
@@ -185,7 +183,7 @@ def add_strip(host, band):
             bt_ = ET.SubElement(comps, "button", id=str(bid),
                                 action=str(STRIP_ACTION_BASE + i), imageModel=str(model))
             pr = ET.SubElement(bt_, "properties")
-            for pid, val in (("20", 0), ("21", y), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
+            for pid, val in (("20", STRIP_X), ("21", y), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
                 ET.SubElement(pr, "property", id=str(pid), value=str(val))
 
 
