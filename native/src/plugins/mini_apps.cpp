@@ -17,9 +17,7 @@ extern miniapps::SubApp* make_EngineCodes(bmw::IDispatcher&, bmw::BasicString<ch
 
 namespace {
 
-// 덱별 id 베이스 — 병합 XML(merge_apps.DECKS)의 오프셋과 같아야 한다(build_miniapps 가 대조). 덱 안의 모든 모델/컴포넌트/액션/상태 id 는 10000 미만이라
-// 0x10000(65536) 간격이면 서로 안 겹친다. ImageID/TextID 의 '값'(그림·문자 리소스)은 오프셋하지 않는다(공유 풀, 팩 병합에서 따로).
-const unsigned kBase[4] = { 0x00000u, 0x10000u, 0x20000u, 0x30000u };  // 엠비언트는 용량 때문에 합본 제외(별도 앱)
+// 덱 순서 = merge_apps.DECKS = miniapps_ids.h kIdMaps (0 Boost 호스트·1 Shift·2 Launch·3 EngineCodes). 엠비언트는 합본 제외.
 
 class MiniApps : public bmw::PluginApp {
     bmw::IDispatcher&        disp_;
@@ -43,7 +41,7 @@ public:
         deck_[2] = make_LaunchDeck (disp_, name_, version_, cfg_, res_);
         deck_[3] = make_EngineCodes(disp_, name_, version_, cfg_, res_);
         for (int i = 0; i < 4; ++i)
-            if (deck_[i]) { deck_[i]->attachHost(this, kBase[i]); deck_[i]->onInit(); }
+            if (deck_[i]) { deck_[i]->attachHost(this, (unsigned)i); deck_[i]->onInit(); }
         return true;
     }
 

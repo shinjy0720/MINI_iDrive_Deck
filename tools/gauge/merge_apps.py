@@ -2,8 +2,10 @@
 # (엠비언트는 이미지 DB 용량 때문에 합본에서 제외 — 별도 앱으로 둔다. 실차 제약: 앱당 이미지 DB ~800KB.)
 #
 # ■ 구조 id(hmiState/model/action/component id, action/target/model/textModel/parentId 참조)
-#   → 덱별 base 를 더해 충돌 회피(범위 제한 없음). 네이티브(deck_base.h kBase)와 일치: Boost 0, Shift 0x10000, Launch 0x20000, Codes 0x30000.
-#   단 리터럴 COVER(64800)는 예외 — 프레임워크 커버/타일 상태라 앱당 하나, 항상 64800 고정.
+#   → 16비트 안(≤ 65535)에서 덱마다 새 번호를 매긴다(12/24 실차: 0x10000 씩 더한 판은 앱이 메뉴에 아예 안 뜸 — RHMI id 는
+#   16비트로 보임, 커버·미리보기 64800~65535 가 그 맨 위). Boost(호스트)는 그대로, 나머지 덱은 Boost 가 안 쓰는 1000~64799 를
+#   차례로 받음(build_idmap). 네이티브는 같은 표(native/src/plugins/miniapps_ids.h, 빌드가 대조)로 덱 번호를 바꿔 호스트에 넘김.
+#   리터럴 COVER(64800)는 예외 — 프레임워크 커버/타일 상태라 앱당 하나(호스트 것), 다른 덱의 커버 상태는 버림.
 #
 # ■ 이미지 id(imageId 값 = png 파일명) → 실차는 55000~65535 밖이면 안 뜸. 그래서 base 오프셋 금지.
 #   대신 '충돌(같은 번호·다른 그림) id만' 빈 창(60000~)으로 재배치(REMAP). 나머지는 그대로(같은 그림은 공유).
@@ -16,55 +18,101 @@ COVER = 64800            # 프레임워크 커버/타일 상태 — 앱당 하�
 IMG_SHARED_MIN = 65200   # 이 값 이상 imageId 는 공유 프레임워크 그림(고정)
 STRUCT_REFS = ("action", "target", "model", "textModel", "imageModel", "previewModel", "parentId")
 
-# 덱 순서/진입 상태(네이티브 kBase 와 일치). entry 는 오프셋 전 로컬 진입 상태 id.
+# 덱 순서(네이티브 mini_apps.cpp 의 순서·miniapps_ids.h 의 kIdMaps 와 같음)와 진입 상태(덱 자기 번호)
 DECKS = [
-    ("BoostDeck",   0x00000, 100),   # 실시간 게이지 (호스트)
-    ("ShiftDeck",   0x10000, 100),   # 변속 게이지
-    ("LaunchDeck",  0x20000, 100),   # 런치/가속 타이머
-    ("EngineCodes", 0x30000, 101),   # 엔진 고장 코드 (100 없음)
+    ("BoostDeck",   100),   # 실시간 게이지 (호스트, 번호 그대로)
+    ("ShiftDeck",   100),   # 변속 게이지
+    ("LaunchDeck",  100),   # 런치/가속 타이머
+    ("EngineCodes", 101),   # 엔진 고장 코드 (100 없음)
 ]
+ID_MIN, ID_MAX = 1000, 64799   # 새 번호를 줄 범위(64800~65535 는 프레임워크 쪽이라 비움)
+IDS_HEADER = "native/src/plugins/miniapps_ids.h"
 STRIP_LABELS = ["실시간", "변속", "런치", "엔진코드"]
 
-# 이미지 재배치 표: {base: {원래_imageId: 새_imageId}}. 충돌(같은 번호·다른 그림)만. 새 창 60000~ (범위 내·전 덱 미사용).
-# Shift: dial/투명 57000~57014 + 64802(라벨) / Launch·Engine: 64802. Boost(호스트)는 그대로.
-REMAP = {
-    0x00000: {},
-    0x10000: dict([(57000 + k, 60000 + k) for k in range(15)] + [(64802, 60015)]),
-    0x20000: {64802: 60016},
-    0x30000: {64802: 60017},
-}
+# 이미지 재배치 표: 덱 순서마다 {원래_imageId: 새_imageId}. 충돌(같은 번호·다른 그림)만. 새 창 60000~ (범위 내·전 덱 미사용).
+# Shift: 숫자 57000~57014 + 64802(라벨) / Launch·Engine: 64802. Boost(호스트)는 그대로. deck_base.h remap_image 와 같아야 함.
+REMAP = [
+    {},
+    dict([(57000 + k, 60000 + k) for k in range(15)] + [(64802, 60015)]),
+    {64802: 60016},
+    {64802: 60017},
+]
 STRIP_ICON_IMG = 60020          # 스트립 아이콘 off png id(범위 내) → 60020..60023
 STRIP_ICON_IMG_ON = 60030       # 스트립 아이콘 on(선택) png id → 60030..60033
-STRIP_ICON_MODEL = 0x50000      # off 모델 id(구조 — 범위 밖 무방) 0x50000..3
-STRIP_ICON_MODEL_ON = 0x50008   # on 모델 id 0x50008..B
-STRIP_ACTION_BASE = 0x50010     # 스트립 내비 hmiAction id(구조)
 
 
-def remap_image(base, v):
+def remap_image(deck, v):
     """이미지 id 1개 → 최종 id. 충돌 id만 재배치, 공유(>=65200)·나머지는 그대로."""
     v = int(v)
-    r = REMAP.get(base, {})
-    if v in r:
-        return r[v]
-    return v
+    return REMAP[deck].get(v, v)
 
 
-def _off_struct(v, base):
-    i = int(v)
-    return str(i) if i == COVER else str(i + base)
+def _struct_attrs(el):
+    """이 요소의 구조 번호 속성 이름들(id 는 property·pluginApp 빼고)."""
+    keys = [a for a in STRUCT_REFS if a in el.attrib]
+    if el.tag not in ("property", "pluginApp") and "id" in el.attrib:
+        keys.append("id")
+    return keys
 
 
-def offset_app(app, base):
-    """구조 id 는 +base(COVER 제외), imageId 는 REMAP(base 오프셋 아님)."""
+def struct_ids(app):
+    out = set()
     for el in app.iter():
-        if base and el.tag not in ("property", "pluginApp") and "id" in el.attrib:
-            el.set("id", _off_struct(el.get("id"), base))
-        if base:
-            for a in STRUCT_REFS:
-                if a in el.attrib:
-                    el.set(a, _off_struct(el.get(a), base))
+        for a in _struct_attrs(el):
+            if el.get(a).isdigit():
+                out.add(int(el.get(a)))
+    return out
+
+
+def build_idmap(apps):
+    """덱별 {옛 번호: 새 번호} + 스트립 번호. apps = DECKS 순서의 pluginApp 들(병합 전). 같은 입력이면 늘 같은 결과."""
+    used = struct_ids(apps[0]) | {COVER}
+    free = (i for i in range(ID_MIN, ID_MAX + 1) if i not in used)
+    maps = [{}]
+    for app in apps[1:]:
+        maps.append({o: next(free) for o in sorted(struct_ids(app) - {COVER})})
+    n = len(DECKS)
+    strip = {"model_off": [next(free) for _ in range(n)], "model_on": [next(free) for _ in range(n)],
+             "action": [next(free) for _ in range(n)], "button": [[next(free) for _ in range(n)] for _ in range(n)]}
+    return maps, strip
+
+
+def renumber_app(app, deck, idmap):
+    """구조 번호는 이 덱의 표대로(없는 번호·COVER 는 그대로), imageId 는 REMAP."""
+    m = idmap[deck]
+    for el in app.iter():
+        for a in _struct_attrs(el):
+            v = el.get(a)
+            if v.isdigit() and int(v) in m:
+                el.set(a, str(m[int(v)]))
         if "imageId" in el.attrib:
-            el.set("imageId", str(remap_image(base, el.get("imageId"))))
+            el.set("imageId", str(remap_image(deck, el.get("imageId"))))
+
+
+def entry_of(deck, idmap):
+    e = DECKS[deck][1]
+    return idmap[deck].get(e, e)
+
+
+def ids_header(idmap):
+    """네이티브 표(miniapps_ids.h) 글자 — 덱마다 {옛, 새} 를 옛 번호 순서로(이분 검색)."""
+    out = ["// 만든 곳: tools/gauge/merge_apps.py (python3 tools/gauge/merge_apps.py --ids <한글판 폴더>). 손으로 고치지 말 것.",
+           "// MINI APPS 덱별 RHMI 번호표 {덱 자기 번호, 병합 앱 번호}. Boost(호스트)는 표 없음(그대로).",
+           "#ifndef MINIAPPS_IDS_H", "#define MINIAPPS_IDS_H", ""]
+    for d, (name, _) in enumerate(DECKS):
+        if not idmap[d]:
+            continue
+        pairs = sorted(idmap[d].items())
+        out.append("static const unsigned short kIds_%s[%d][2] = {" % (name, len(pairs)))
+        for k in range(0, len(pairs), 8):
+            out.append("    " + " ".join("{%d, %d}," % p for p in pairs[k:k + 8]))
+        out.append("};")
+    out.append("struct MiniAppsIdMap { const unsigned short (*t)[2]; unsigned n; };")
+    out.append("static const MiniAppsIdMap kIdMaps[%d] = {" % len(DECKS))
+    for d, (name, _) in enumerate(DECKS):
+        out.append("    {kIds_%s, %d}," % (name, len(idmap[d])) if idmap[d] else "    {0, 0},")
+    out += ["};", "", "#endif", ""]
+    return "\n".join(out)
 
 
 def _drop_cover(app):
@@ -91,11 +139,11 @@ STRIP_GAP, STRIP_H = 12, 96                          # 탭 4개: 4×96 + 3×12 =
 CONTENT = (STRIP_X + STRIP_W + STRIP_GAP_X, OUTER[1], OUTER[2], OUTER[3])   # 덱마다 보이는 테두리를 여기에 맞춤
 
 
-def fit_decks(host):
+def fit_decks(host, idmap):
     """덱마다 진입 화면의 '보이는 테두리'(VISIBLE)를 CONTENT 사각형에 늘이거나 줄여 맞춘다(x·y·w·h)."""
     L, T, R, B = CONTENT
-    for (name, base, entry) in DECKS:
-        st = _entry_state(host, base + entry)
+    for d, (name, _) in enumerate(DECKS):
+        st = _entry_state(host, entry_of(d, idmap))
         l, t, r, bm = VISIBLE[name]
         sx, sy = (R - L) / (r - l), (B - T) / (bm - t)
         for el in st.iter():
@@ -117,57 +165,52 @@ def fit_decks(host):
                     p.set("value", str(round(v * sy)))
 
 
-def add_strip(host):
+def add_strip(host, idmap, strip):
     """각 덱 진입 화면 왼쪽에 탭 4개(STRIP_X, OUTER 세로 범위). 지금 덱 탭만 선택(on) 그림."""
     T = OUTER[1]
     GAP, H, W = STRIP_GAP, STRIP_H, STRIP_W
-    assert len(DECKS) * H + (len(DECKS) - 1) * GAP == OUTER[3] - OUTER[1], "탭 높이·간격이 세로 범위와 안 맞음"
+    n = len(DECKS)
+    assert n * H + (n - 1) * GAP == OUTER[3] - OUTER[1], "탭 높이·간격이 세로 범위와 안 맞음"
     models, actions = host.find("models"), host.find("actions")
-    have_m = {m.get("id") for m in models}
-    for i in range(len(DECKS)):
-        for mid, iid in ((STRIP_ICON_MODEL + i, STRIP_ICON_IMG + i), (STRIP_ICON_MODEL_ON + i, STRIP_ICON_IMG_ON + i)):
-            if str(mid) not in have_m:
-                ET.SubElement(models, "imageIdModel", id=str(mid), imageId=str(iid))
-    targets = [base + entry for (_, base, entry) in DECKS]
-    have_a = {a.get("id") for a in actions}
-    for i, tgt in enumerate(targets):
-        aid = str(STRIP_ACTION_BASE + i)
-        if aid not in have_a:
-            ET.SubElement(actions, "hmiAction", id=aid, target=str(tgt))
-    for di, (name, base, entry) in enumerate(DECKS):
-        st = _entry_state(host, base + entry)
-        comps = st.find("components")
-        if comps is None:
-            comps = ET.SubElement(st, "components")
-        for i in range(len(DECKS)):
-            y = T + i * (H + GAP)
-            bid = STRIP_ACTION_BASE + 0x1000 + di * 0x100 + i
-            model = (STRIP_ICON_MODEL_ON if i == di else STRIP_ICON_MODEL) + i
-            bt_ = ET.SubElement(comps, "button", id=str(bid),
-                                action=str(STRIP_ACTION_BASE + i), imageModel=str(model))
+    for i in range(n):
+        ET.SubElement(models, "imageIdModel", id=str(strip["model_off"][i]), imageId=str(STRIP_ICON_IMG + i))
+        ET.SubElement(models, "imageIdModel", id=str(strip["model_on"][i]), imageId=str(STRIP_ICON_IMG_ON + i))
+        ET.SubElement(actions, "hmiAction", id=str(strip["action"][i]), target=str(entry_of(i, idmap)))
+    for d in range(n):
+        comps = _entry_state(host, entry_of(d, idmap)).find("components")
+        for i in range(n):
+            bt_ = ET.SubElement(comps, "button", id=str(strip["button"][d][i]), action=str(strip["action"][i]),
+                                imageModel=str((strip["model_on"] if i == d else strip["model_off"])[i]))
             pr = ET.SubElement(bt_, "properties")
-            for pid, val in (("20", STRIP_X), ("21", y), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
+            for pid, val in (("20", STRIP_X), ("21", T + i * (H + GAP)), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
                 ET.SubElement(pr, "property", id=str(pid), value=str(val))
 
 
-def merge(ko_root, text="MINI APPS"):
+def load_apps(ko_root):
     from pathlib import Path
-    ko_root = Path(ko_root)
-    files = [(ko_root / name / (name + ".xml"), base) for (name, base, _) in DECKS]
-    root = ET.parse(str(files[0][0])).getroot()      # <pluginApps> (Boost, 호스트)
-    host = root.find("pluginApp")
+    roots = [ET.parse(str(Path(ko_root) / name / (name + ".xml"))).getroot() for (name, _) in DECKS]
+    return roots, [r.find("pluginApp") for r in roots]
+
+
+def merge(ko_root, text="MINI APPS"):
+    roots, apps = load_apps(ko_root)
+    idmap, strip = build_idmap(apps)
+    root, host = roots[0], apps[0]                     # <pluginApps> (Boost, 호스트)
     host.set("text", text)
-    offset_app(host, 0)                               # 호스트: imageId REMAP(0 은 빈 표)·구조 그대로
+    renumber_app(host, 0, idmap)                       # 호스트: 번호 그대로(빈 표), imageId REMAP(빈 표)
     hA, hM, hS = host.find("actions"), host.find("models"), host.find("hmiStates")
-    for path, base in files[1:]:
-        app = ET.parse(str(path)).getroot().find("pluginApp")
-        offset_app(app, base)
+    for d in range(1, len(DECKS)):
+        app = apps[d]
+        renumber_app(app, d, idmap)
         _drop_cover(app)
         for child in app.find("actions"):   hA.append(copy.deepcopy(child))
         for child in app.find("models"):    hM.append(copy.deepcopy(child))
         for child in app.find("hmiStates"): hS.append(copy.deepcopy(child))
-    fit_decks(host)
-    add_strip(host)
+    fit_decks(host, idmap)
+    add_strip(host, idmap, strip)
+    big = sorted(i for i in struct_ids(host) if i > 65535)
+    if big:
+        raise SystemExit("MINIApps: 65535 넘는 번호 %d개(예 %d) — 실차에서 앱이 안 뜸" % (len(big), big[0]))
     return root
 
 
@@ -228,26 +271,29 @@ def strip_icons():
     return {int(n[:-4]): zf.read(n) for n in zf.namelist() if n.endswith(".png") and n[:-4].isdigit()}
 
 
-def check_native_sync():
-    """파이썬 표(DECKS base·REMAP·변속 알림)와 네이티브 소스가 같은지 — 다르면 그림이 엉뚱하게 뜨거나 버튼이 안 먹음."""
+def check_native_sync(ko_root):
+    """파이썬 표(번호표·REMAP·변속 알림)와 네이티브 소스가 같은지 — 다르면 그림이 엉뚱하게 뜨거나 버튼이 안 먹음."""
     import re
     from pathlib import Path
-    src = Path(__file__).resolve().parents[2] / "native" / "src" / "plugins"
+    top = Path(__file__).resolve().parents[2]
+    src = top / "native" / "src" / "plugins"
     errs = []
-    kb = re.search(r"kBase\[4\]\s*=\s*\{([^}]*)\}", (src / "mini_apps.cpp").read_text(encoding="utf-8"))
-    if not kb or [int(v.strip().rstrip("u"), 0) for v in kb.group(1).split(",")] != [b for _, b, _ in DECKS]:
-        errs.append("mini_apps.cpp kBase ≠ DECKS")
+    want = ids_header(build_idmap(load_apps(ko_root)[1])[0])
+    hdr = top / IDS_HEADER
+    if not hdr.exists() or hdr.read_text(encoding="utf-8") != want:
+        hdr.write_text(want, encoding="utf-8")   # 새 표를 써 두고 멈춤: 커밋하고 bash native/build.sh 다시
+        errs.append("%s 가 지금 덱 XML 과 달라 새로 썼음 — 커밋하고 네이티브 다시 빌드(bash native/build.sh)" % IDS_HEADER)
     deck = (src / "deck_base.h").read_text(encoding="utf-8")
-    for base, table in REMAP.items():
+    for d, table in enumerate(REMAP):
         if not table:
             continue
-        m = re.search(r"base_ == 0x%x\)\s*\{(.*?)\}" % base, deck)
+        m = re.search(r"deck_ == %d\)\s*\{(.*?)\}" % d, deck)
         native = {}
         for a, b_, c in re.findall(r"id >= (\d+) && id <= (\d+)\) return (\d+)", m.group(1) if m else ""):
             native.update({k: int(c) + k - int(a) for k in range(int(a), int(b_) + 1)})
         native.update({int(a): int(b_) for a, b_ in re.findall(r"id == (\d+)\) return (\d+)", m.group(1) if m else "")})
         if native != table:
-            errs.append("deck_base.h remap_image(0x%x) ≠ REMAP" % base)
+            errs.append("deck_base.h remap_image(덱 %d) ≠ REMAP" % d)
     import gp_art
     st = re.search(r"kShiftTargets\[\]\s*=\s*\{([^}]*)\}", (src / "shift_assets.h").read_text(encoding="utf-8"))
     if not st or tuple(int(v) for v in st.group(1).split(",")) != gp_art.SH_TARGETS:
@@ -260,7 +306,7 @@ def build_miniapps(ko, native_out, optimize=True):
     """ko 아래 4덱 폴더(KO 변환 완료)를 MINIApps/ 하나로 병합. 각 덱 폴더는 워커(-qnx)만 남긴다. 엠비언트는 안 건드림."""
     import shutil, zipfile
     from pathlib import Path
-    check_native_sync()
+    check_native_sync(ko)
     ko = Path(ko)
     app = ko / "MINIApps"
     app.mkdir(exist_ok=True)
@@ -271,7 +317,7 @@ def build_miniapps(ko, native_out, optimize=True):
 
     # 2) 이미지 팩: 덱별 png → REMAP 적용, 같은 그림 공유, 최적화. 스트립 아이콘(범위 내) 추가.
     merged = {}
-    for name, base, _ in DECKS:
+    for deck, (name, _) in enumerate(DECKS):
         z = ko / name / IMG_NAMES[name]
         if not z.exists():
             continue
@@ -280,7 +326,7 @@ def build_miniapps(ko, native_out, optimize=True):
             if not n.endswith(".png") or not n[:-4].isdigit():
                 continue
             rid = int(n[:-4])
-            nid = rid if rid >= IMG_SHARED_MIN else remap_image(base, rid)
+            nid = rid if rid >= IMG_SHARED_MIN else remap_image(deck, rid)
             data = zf.read(n)
             merged[nid] = _optimize_png(data) if optimize else data
     for k, v in strip_icons().items():
@@ -310,7 +356,7 @@ def build_miniapps(ko, native_out, optimize=True):
     shutil.copyfile(Path(native_out) / "libMINIApps.so", app / "libMINIApps.so")
 
     # 4) 병합된 4덱 폴더는 워커(-qnx)만 남김(병합 앱이 원래 경로에서 띄움). 엠비언트 폴더는 그대로.
-    for name, _, _ in DECKS:
+    for name, _ in DECKS:
         d = ko / name
         if not d.exists():
             continue
@@ -340,22 +386,26 @@ def _collect_struct_ids(app):
 
 
 if __name__ == "__main__":
-    import sys, os
+    import sys
+    from pathlib import Path
+    if len(sys.argv) == 3 and sys.argv[1] == "--ids":   # 번호표 헤더 다시 만들기(덱 XML 이 바뀌었을 때)
+        out = Path(__file__).resolve().parents[2] / IDS_HEADER
+        out.write_text(ids_header(build_idmap(load_apps(sys.argv[2])[1])[0]), encoding="utf-8")
+        print("wrote", out)
+        sys.exit(0)
     ko = sys.argv[1] if len(sys.argv) > 1 else "/tmp/ko_keep"
+    roots, apps = load_apps(ko)
+    idmap, _ = build_idmap(apps)
     root = merge(ko)
     host = root.find("pluginApp")
     ok = True
-    covers = [s for s in host.find("hmiStates") if s.get("id") == str(COVER)]
+    covers = [st for st in host.find("hmiStates") if st.get("id") == str(COVER)]
     print("COVER(64800):", len(covers), "(기대 1)"); ok &= len(covers) == 1
     for name, ids in _collect_struct_ids(host).items():
         dup = sorted({x for x in ids if ids.count(x) > 1})
-        print(f"{name}: {len(ids)}개 중복 {len(dup)}"); ok &= not dup
-    states = {int(s.get("id")) for s in host.find("hmiStates") if s.get("id", "").isdigit()}
-    for name, base, entry in DECKS:
-        p = (base + entry) in states
-        print(f"진입 {name}: {base+entry} {'OK' if p else '없음'}"); ok &= p
-    imgs = sorted(int(e.get("imageId")) for e in host.iter("imageIdModel"))
-    bad = [i for i in imgs if not (55000 <= i <= 65535)]
-    print(f"imageId {len(imgs)}개 범위 {imgs[0]}..{imgs[-1]} / 55000~65535 밖 {len(bad)}개 {bad[:6]}"); ok &= not bad
-    ET.ElementTree(root).write("/tmp/merged4.xml", encoding="utf-8", xml_declaration=True)
+        print(f"{name}: {len(ids)}개 중복 {len(dup)}, 최대 {max(ids)}"); ok &= not dup and max(ids) <= 65535
+    states = {int(st.get("id")) for st in host.find("hmiStates") if st.get("id", "").isdigit()}
+    for d, (name, _) in enumerate(DECKS):
+        e = entry_of(d, idmap)
+        print(f"진입 {name}: {e} {'OK' if e in states else '없음'}"); ok &= e in states
     print("RESULT:", "OK" if ok else "문제")
