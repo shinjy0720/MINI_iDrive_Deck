@@ -479,7 +479,7 @@ def strip_images():
     def tab(label, on):
         im, d = canvas(W, H)
         box = (3 * SS, 3 * SS, (W - 3) * SS, (H - 3) * SS)
-        fill = (RED[0], RED[1], RED[2], 235) if on else (18, 19, 23, 185)
+        fill = (RED[0], RED[1], RED[2], 235) if on else (0, 0, 0, 0)   # off 는 투명(순정 테마 비침), 선택만 레드
         chamfer(d, box, 12 * SS, fill=fill, outline=p["edge"], width=2 * SS)
         if not on:
             x0, y0, c = box[0], box[1], 12 * SS          # GP 레드 — 좌측 위 챔퍼와 나란한 대각선 바
