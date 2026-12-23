@@ -482,7 +482,11 @@ def strip_images():
         fill = (RED[0], RED[1], RED[2], 235) if on else (18, 19, 23, 185)
         chamfer(d, box, 12 * SS, fill=fill, outline=p["edge"], width=2 * SS)
         if not on:
-            d.rectangle([box[0], box[1] + 11 * SS, box[0] + 5 * SS, box[3] - 11 * SS], fill=RED)  # GP 레드 좌측 바
+            x0, y0, c = box[0], box[1], 12 * SS          # GP 레드 — 좌측 위 챔퍼와 나란한 대각선 바
+            inv, off, th = 0.70710678, 0, 5 * SS   # off=0: 챔퍼 대각선 선에 밀착, 얇게
+            A = (x0 + c + off * inv, y0 + off * inv); B = (x0 + off * inv, y0 + c + off * inv)
+            A2 = (A[0] + th * inv, A[1] + th * inv); B2 = (B[0] + th * inv, B[1] + th * inv)
+            d.polygon([A, B, B2, A2], fill=RED)
         d.text(((W / 2) * SS, (H / 2) * SS), label, font=fnt, fill=(WHITE if on else p["ink"]), anchor="mm")
         return png(down(im))
     out = {}
