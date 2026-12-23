@@ -33,8 +33,10 @@ REMAP = {
     0x20000: {64802: 60016},
     0x30000: {64802: 60017},
 }
-STRIP_ICON_IMG = 60020          # 스트립 아이콘 png id(범위 내) → 60020..60023
-STRIP_ICON_MODEL = 0x50000      # 스트립 아이콘 모델 id(구조 — 범위 밖 무방)
+STRIP_ICON_IMG = 60020          # 스트립 아이콘 off png id(범위 내) → 60020..60023
+STRIP_ICON_IMG_ON = 60030       # 스트립 아이콘 on(선택) png id → 60030..60033
+STRIP_ICON_MODEL = 0x50000      # off 모델 id(구조 — 범위 밖 무방) 0x50000..3
+STRIP_ICON_MODEL_ON = 0x50008   # on 모델 id 0x50008..B
 STRIP_ACTION_BASE = 0x50010     # 스트립 내비 hmiAction id(구조)
 
 
@@ -84,9 +86,9 @@ def add_strip(host):
     models, actions = host.find("models"), host.find("actions")
     have_m = {m.get("id") for m in models}
     for i in range(len(DECKS)):
-        mid = str(STRIP_ICON_MODEL + i)
-        if mid not in have_m:
-            ET.SubElement(models, "imageIdModel", id=mid, imageId=str(STRIP_ICON_IMG + i))
+        for mid, iid in ((STRIP_ICON_MODEL + i, STRIP_ICON_IMG + i), (STRIP_ICON_MODEL_ON + i, STRIP_ICON_IMG_ON + i)):
+            if str(mid) not in have_m:
+                ET.SubElement(models, "imageIdModel", id=str(mid), imageId=str(iid))
     targets = [base + entry for (_, base, entry) in DECKS]
     have_a = {a.get("id") for a in actions}
     for i, tgt in enumerate(targets):
@@ -104,8 +106,9 @@ def add_strip(host):
         for i in range(len(DECKS)):
             y = BTN_Y0 + i * (BTN_H + GAP)
             bid = STRIP_ACTION_BASE + 0x1000 + di * 0x100 + i
+            model = (STRIP_ICON_MODEL_ON if i == di else STRIP_ICON_MODEL) + i   # 지금 덱 탭은 on(선택 강조)
             b = ET.SubElement(comps, "button", id=str(bid),
-                              action=str(STRIP_ACTION_BASE + i), imageModel=str(STRIP_ICON_MODEL + i))
+                              action=str(STRIP_ACTION_BASE + i), imageModel=str(model))
             p = ET.SubElement(b, "properties")
             for pid, val in (("20", BTN_X), ("21", y), ("9", BTN_W), ("10", BTN_H), ("2", "true"), ("3", "true")):
                 ET.SubElement(p, "property", id=str(pid), value=str(val))

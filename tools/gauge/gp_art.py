@@ -467,22 +467,28 @@ def cover():
 
 
 def strip_images():
-    """좌측 스트립 탭 5개(색 탭 + 한글 라벨, Noto CJK). {imageId: png} — merge_apps.STRIP_ICON_BASE 기준."""
+    """좌측 스트립 탭(GP 스타일). 덱마다 off/on 2벌 — off: 다크+좌측 레드바, on: GP 레드 채움(선택 강조). 글자 크기 통일(가장 긴 라벨 기준)."""
     import merge_apps as M
-    KB = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
-    W, H = 92, 78
-    cols = [(0.20,0.55,0.90),(0.90,0.45,0.20),(0.30,0.75,0.40),(0.80,0.30,0.35),(0.60,0.45,0.85)]
+    p = pal("black"); W, H = 92, 96
+    labels = M.STRIP_LABELS
+    probe, pd = canvas(W, H)
+    sz = 21 * SS; longest = max(labels, key=len)
+    while pd.textlength(longest, font=font(NAME_FONT, sz)) > (W - 18) * SS and sz > 12 * SS:
+        sz -= SS
+    fnt = font(NAME_FONT, sz)
+    def tab(label, on):
+        im, d = canvas(W, H)
+        box = (3 * SS, 3 * SS, (W - 3) * SS, (H - 3) * SS)
+        fill = (RED[0], RED[1], RED[2], 235) if on else (18, 19, 23, 185)
+        chamfer(d, box, 12 * SS, fill=fill, outline=p["edge"], width=2 * SS)
+        if not on:
+            d.rectangle([box[0], box[1] + 11 * SS, box[0] + 5 * SS, box[3] - 11 * SS], fill=RED)
+        d.text(((W / 2) * SS, (H / 2) * SS), label, font=fnt, fill=(WHITE if on else p["ink"]), anchor="mm")
+        return png(down(im))
     out = {}
-    for i, label in enumerate(M.STRIP_LABELS):
-        im = Image.new("RGBA", (W*SS, H*SS), (0,0,0,0)); d = ImageDraw.Draw(im)
-        r,g,b = [int(c*255) for c in cols[i]]
-        x0,y0,x1,y1,rad = 5*SS,7*SS,(W-5)*SS,(H-7)*SS,9*SS
-        d.rounded_rectangle([x0,y0,x1,y1], radius=rad, fill=(r,g,b,235))
-        sz = 17*SS; f = ImageFont.truetype(KB, sz, index=1)
-        while d.textlength(label, font=f) > (W-10)*SS and sz > 10*SS:
-            sz -= SS; f = ImageFont.truetype(KB, sz, index=1)
-        d.text((W/2*SS, H/2*SS), label, font=f, fill=(255,255,255,255), anchor="mm")
-        out[M.STRIP_ICON_IMG + i] = png(down(im))
+    for i, label in enumerate(labels):
+        out[M.STRIP_ICON_IMG + i] = tab(label, False)
+        out[M.STRIP_ICON_IMG_ON + i] = tab(label, True)
     return out
 
 
