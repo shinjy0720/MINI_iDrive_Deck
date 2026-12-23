@@ -96,7 +96,14 @@ def check_app(z, app):
             for b in st.iter("button"):
                 if b.get("imageModel") in tab_models:
                     per_state[st.get("id")] += 1
+                    if b.get("action") is None:   # 지금 탭: 동작 없음, 맨 앞
+                        if st.find("components")[0] is not b:
+                            bad.append(f"탭 버튼 {b.get('id')}: 지금 탭이 맨 앞이 아님(포커스)")
+                        targets.add(st.get("id"))
+                        continue
                     t = hmi.get(b.get("action"))
+                    if t == st.get("id"):
+                        bad.append(f"탭 버튼 {b.get('id')}: 자기 화면을 또 엶(화면 쌓임)")
                     if t not in states:
                         bad.append(f"탭 버튼 {b.get('id')}: 동작 {b.get('action')} → 없는 화면 {t}")
                     targets.add(t)
