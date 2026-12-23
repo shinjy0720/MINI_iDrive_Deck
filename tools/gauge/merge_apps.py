@@ -101,7 +101,7 @@ def add_strip(host):
         aid = str(STRIP_ACTION_BASE + i)
         if aid not in have_a:
             ET.SubElement(actions, "hmiAction", id=aid, target=str(tgt))
-    BTN_X, BTN_W, BTN_H, BTN_Y0, GAP = 0, 92, 76, 73, 10   # 작게+세로 가운데(둥근 LCD 가장자리 회피): 4*76+3*10=334, (480-334)/2=73
+    BTN_X, BTN_W, BTN_H, BTN_Y0, GAP = 0, 92, 91, 21, 10   # 게이지 내용 라인에 맞춤(top21~bottom415): 4*91+3*10=394
     for di, (name, base, entry) in enumerate(DECKS):
         st = _entry_state(host, base + entry)
         if st is None:
