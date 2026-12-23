@@ -270,13 +270,10 @@ def shift_preset_boxes():
 
 def shift_images(theme):
     p = pal(theme); out = {}
-    # 변속 막대 — 우리 HUD Wide View 회전계(tachoRow)와 같은 M 색: 21칸 비스듬, ~3,000 하늘 / ~5,000 파랑 /
-    # ~6,000 주황 / 그 위 빨강, 꺼진 칸은 같은 색의 어두운 판. 변속 알림을 넘으면 켜진 칸이 전부 흰색(HUD 와 같음)
+    # 변속 막대 — 색 변화 없음(사용자 12/23): 켜진 칸 GP 빨강 한 색, 꺼진 칸 어두운 회색(실시간 게이지 막대와 같음).
+    # 변속 알림을 넘어도 색은 그대로(알림은 위쪽 시프트 라이트가 함).
     def mcol(top):
-        if top <= 3000: return (94, 200, 240, 255), (23, 54, 68, 255)
-        if top <= 5000: return (47, 111, 214, 255), (19, 37, 74, 255)
-        if top <= 6000: return (242, 106, 46, 255), (74, 34, 20, 255)
-        return (235, 35, 35, 255), (74, 18, 18, 255)
+        return RED, (60, 62, 68, 255)
     N = 21
     for alert in (False, True):
         for step in range(SH_SWEEP_STEPS + 1):
@@ -288,7 +285,7 @@ def shift_images(theme):
             for i in range(N):
                 on, off = mcol((i + 1) * SH_MAX / N)
                 a_ = x0 + (x1 - x0) * i / N; b_ = x0 + (x1 - x0) * (i + 1) / N - 6
-                col = (WHITE if alert else on) if i < lit else off
+                col = on if i < lit else off
                 d.polygon([(a_ + sk, y0), (b_ + sk, y0), (b_, y1), (a_, y1)], fill=col)
             out[(SH_ALERT if alert else SH_SWEEP) + step] = png(im, 12)
     # 시프트 라이트 12칸: 흰 6 → 노랑 3 → 빨강 3, 13 = 전부 빨강(변속!)
