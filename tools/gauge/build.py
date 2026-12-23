@@ -92,6 +92,12 @@ def copy_app(appdir: Path, dest_app: Path, mapping=None, theme=None):
         if not so.is_file():
             raise SystemExit("한글판 프로그램이 없습니다: %s (먼저 bash native/build.sh)" % so)
         shutil.copyfile(so, dest_app / ("lib" + name + ".so"))
+        if name == "BoostDeck":   # 12/24: MINI(MOST) 전용 빠른 수집기(우리 빌드)
+            fast = NATIVE_OUT / "mini-most-collector-qnx"
+            if not fast.is_file():
+                raise SystemExit("빠른 수집기가 없습니다: %s (먼저 bash native/build.sh)" % fast)
+            shutil.copyfile(fast, dest_app / fast.name)
+            os.chmod(dest_app / fast.name, 0o755)
         for w in dest_app.iterdir():
             if w.is_file() and w.name.endswith("-qnx"):
                 aa_most(w)

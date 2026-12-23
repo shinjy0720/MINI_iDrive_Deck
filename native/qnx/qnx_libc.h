@@ -91,6 +91,7 @@ typedef int sig_atomic_t;
 #define SIGUSR1 16
 #define SIGUSR2 17
 #define SIGCHLD 18
+void (*signal(int, void (*)(int)))(int); pid_t getppid(void); unsigned alarm(unsigned);   /* 12/24: mini-most-collector */
 int sigemptyset(sigset_t *); int sigfillset(sigset_t *); int sigaddset(sigset_t *, int); int kill(pid_t, int);
 #define WNOHANG 0x40
 pid_t waitpid(pid_t, int *, int);
