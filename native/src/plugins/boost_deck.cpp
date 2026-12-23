@@ -41,6 +41,7 @@ const unsigned kActivePollIntervalMs = 25u;
 const unsigned kIdlePollIntervalMs = 250u;
 // Without a new packet the display only changes when a reading goes stale (2.5 s or more).
 const unsigned kStaleCheckMs = 250u;
+const unsigned kMostHoldMs = 10000u;   // MOST: 화면 숫자 유지 시간
 const char kCollector[] = DECK_DIR("BoostDeck") "boostdeck-collector-qnx";
 const char kPreferences[] = "/var/opt/hmi/data/ID5/BoostDeck.prefs";
 const unsigned kBarCount = 9;
@@ -110,6 +111,7 @@ class BoostDeck : public DECK_BASE {
     uint64_t retry_at_;
     unsigned char signals_[2][kBarCount];
     bool diesel_;
+    bool most_ = false;   // 컬렉터가 MOST 로 읽는 중(느림)
     unsigned editing_;
     void loadAssignments();
     void updateAssignments();
@@ -372,6 +374,7 @@ void BoostDeck::startVisibleCollector() {
     unsigned next=8;
     if (mask & (1u<<BD_ETHANOL)) args[next++]="--ethanol";
     if (diesel_) args[next]="--diesel";
+    most_=!strcmp(gateway.transport(),"most");
     collector_=launch(args,-1);
     retry_at_=bd_mono_ms()+2000;
 }
@@ -618,7 +621,11 @@ void BoostDeck::refresh() {
     }
     for (unsigned i=0;i<kBarCount;++i) {
         const unsigned signal=signals_[diesel_][i];
-        const bool fresh=received_ && bd_is_fresh(&frame_,signal,elapsed);
+        // MINI(MOST, 12/24 실차 영상): 값마다 2.5~3.5 초보다 늦게 와서 숫자와 '--' 가 번갈아 깜빡임 →
+        // MOST 일 때는 화면 숫자만 마지막 값을 kMostHoldMs 동안 둠(경고 판단은 그대로 엄격).
+        const bool fresh=received_ && (bd_is_fresh(&frame_,signal,elapsed) ||
+            (most_ && signal<BD_COUNT && (frame_.valid & (1u<<signal)) &&
+             elapsed<kMostHoldMs && frame_.age_ms[signal]<kMostHoldMs-elapsed));
         const double value=fresh ? frame_.value[signal] : 0;
         const unsigned units=preferences_.units(signal);
         Shown& shown=shown_[i];
