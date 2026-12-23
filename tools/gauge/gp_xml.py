@@ -143,6 +143,11 @@ def boost(xml_text):
     ET.SubElement(inner, "hmiAction", id=str(sid + 2), target="520")
     actions = {"설정": sid, "게이지 구성": 500, "막대": 2060, "원형": 2061}
     y0, y1 = A.BOOST_BTN_Y
+    # 막대/원형 선택 표시(빨강): 버튼 아래 그림 690/691, 모델 680/681 — 프로그램이 지금 모양 쪽만 빨간 그림, 나머지는 투명
+    for k, (x0, x1, text, _) in enumerate(A.BOOST_BUTTONS[:2]):
+        im = ET.SubElement(comps, "image", id=str(690 + k), model=str(680 + k))
+        _props(im, x=x0 + 24, y=y0 + 13, w=x1 - x0, h=y1 - y0); _image_props(im)
+        _new_image_model(app, 680 + k, 57000)
     for k, (x0, x1, text, _) in enumerate(A.BOOST_BUTTONS):
         b = _button(comps, 600 + k, actions[text], 66, x0 + 24, y0 + 13, x1 - x0, y1 - y0)
         if text in ("설정", "게이지 구성"):   # 12/20 동영상: '게이지 구성'(목록 500, 부모 520)에 초점이 가도 설정 목록이 미리 보임

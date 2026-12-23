@@ -319,6 +319,7 @@ static uint64_t g_show_settings_at = 0;
 // (XML actionEvent 9910 = 막대 2060, 9911 = 원형 2061). 그 실행이 게이지 화면을 다시 열어 보임 신호가 또 오므로 3초 안에는 다시 안 함.
 static uint64_t g_click_at = 0, g_last_click = 0;
 static bool g_was_hidden = false;
+static int g_shown_style = -1;   // 막대/원형 버튼 표시 — 화면이 다시 보이면 다시 보냄
 
 template <class A> static void settingsButtonVisible(A* app, bool on) {
     for (unsigned i = 0; i < sizeof kTouchButtons / sizeof kTouchButtons[0]; ++i) {
@@ -331,6 +332,7 @@ bool BoostDeck::gaugeVisibility(const bmw::Parcel& event) {
     bool visible;
     if (!event.readBool(visible) || gauges_visible_==visible) return true;
     gauges_visible_=visible;
+    if (visible) g_shown_style=-1;
     if (!visible) { settingsButtonVisible(this,false); g_show_settings_at=0; g_click_at=0; g_was_hidden=true; }
     else {
         const uint64_t now=bd_mono_ms();
@@ -607,6 +609,12 @@ void BoostDeck::refresh() {
     const uint64_t elapsed=received_ ? now-received_ : static_cast<uint64_t>(BD_STALE_MS);
     updateAlerts(now,elapsed);
     const bool circular=preferences_.choice[BOOST_STYLE]!=0;
+    // 지금 모양 버튼 빨강 표시(gp_xml 모델 680 막대 / 681 원형, 그림 56301/56302, 투명 57000)
+    if (g_shown_style!=(circular ? 1 : 0)) {
+        g_shown_style=circular ? 1 : 0;
+        updateModel(680u,bmw::ImageID(circular ? 57000u : 56301u));
+        updateModel(681u,bmw::ImageID(circular ? 56302u : 57000u));
+    }
     for (unsigned i=0;i<kBarCount;++i) {
         const unsigned signal=signals_[diesel_][i];
         const bool fresh=received_ && bd_is_fresh(&frame_,signal,elapsed);

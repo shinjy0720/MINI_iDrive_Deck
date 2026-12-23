@@ -131,6 +131,7 @@ BOOST_BUTTONS = (  # (x0, x1, 글자, 아이콘) — 바탕 기준 좌표, 높�
     # 12/20: 막대·원형도 칸 하나씩(사용자 요청) — 1·2번째 칸 열 아래, 게이지 구성은 4번째 칸 열, 설정은 RPM 칸 아래.
     (6, 246, "막대", None), (264, 504, "원형", None), (780, 1020, "게이지 구성", None), (1036, 1166, "설정", "gear"))
 BOOST_BTN_Y = (372, 416)
+BOOST_STYLE_ON = 56301   # 56301 막대 선택, 56302 원형 선택
 
 
 def boost_background(theme):
@@ -228,6 +229,11 @@ def name_image(text, w, h, size):
 def boost_images(theme):
     p = pal(theme); out = {}
     out[56300] = png(boost_background(theme))
+    # 지금 고른 모양(막대/원형) 버튼을 빨갛게 — 바탕의 버튼 위에 겹치는 그림. 프로그램이 모양에 따라 56301/56302 ↔ 투명(57000)
+    for k, (x0, x1, t, ic) in enumerate(BOOST_BUTTONS[:2]):
+        w, h = x1 - x0, BOOST_BTN_Y[1] - BOOST_BTN_Y[0]
+        im, d = canvas(w, h); button_art(d, (0, 0, w, h), t, p, on=True, icon=ic)
+        out[BOOST_STYLE_ON + k] = png(down(im))
     # 실차 12/20: 8색으로 줄이면 빨강이 든 칸은 막대 끝 부드러운 픽셀이 붉게 잡혀(빈 칸만 회색) 끝 색이 제각각 → 색 줄이지 않음
     bars = {s: png(boost_bar(s, 32, (240, 12), p)) for s in range(33)}
     vbars = {s: png(boost_bar(s, 20, (40, 250), p, vertical=True)) for s in range(21)}
