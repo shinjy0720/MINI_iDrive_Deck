@@ -201,9 +201,9 @@ def shift(xml_text):
     keep = [m for m in models if m.get("id") in ("65300", "64801", "64803")]
     models.clear()
     ET.SubElement(models, "raDataModel", id="53", modelType="Richtext")
-    init = {54: A.SH_SWEEP, 55: A.SH_LIGHT, 56: A.SH_TARGET + 5, 57: A.SH_OFF, 60: A.SH_DIGIT + 11, 61: A.SH_DIGIT + 11,
+    init = {54: A.SH_SWEEP, 55: A.SH_LIGHT, 56: A.SH_TARGET + A.SH_DEFAULT, 57: A.SH_OFF, 60: A.SH_DIGIT + 11, 61: A.SH_DIGIT + 11,
             62: A.SH_DIGIT + 11, 63: A.SH_DIGIT + 0, 64: A.SH_SPEED_KMH, 65: A.SH_RPM_LEGEND, 66: A.SH_SCALE,
-            67: A.SH_LOWER, 68: A.SH_MARK + 5, 70: A.SH_DIGIT + 11, 71: A.SH_DIGIT + 11, 72: A.SH_DIGIT + 0,
+            67: A.SH_LOWER, 68: A.SH_MARK + A.SH_DEFAULT, 70: A.SH_DIGIT + 11, 71: A.SH_DIGIT + 11, 72: A.SH_DIGIT + 0,
             73: A.SH_BG}
     for mid, img in init.items():
         ET.SubElement(models, "imageIdModel", id=str(mid), imageId=str(img))
@@ -241,9 +241,9 @@ def shift(xml_text):
     ET.SubElement(models, "imageIdModel", id="75", imageId=str(A.SH_LOWER))
     py = A.SH_MARK_Y + A.SH_PRESET_Y
     for k, (bx0, bx1) in enumerate(A.shift_preset_boxes()):
-        act = 400 + A.SH_TARGETS.index(A.SH_PRESETS[k]) if k < len(A.SH_PRESETS) else 40
+        act = 400 + A.SH_TARGETS.index(A.SH_PRESETS[k])
         _button(comps, 230 + k, act, 75, L + bx0, py, bx1 - bx0, A.SH_PRESET_H)
-    # 변속 알림 목록(6,000~7,000)
+    # 변속 알림 목록(옵션 메뉴, 5,000~7,000 다섯 가지)
     lst = ET.SubElement(states, "hmiState", id="101", parentId="100", text="변속 알림 RPM")
     c = ET.SubElement(lst, "components")
     ET.SubElement(c, "label", id="300", model="53")

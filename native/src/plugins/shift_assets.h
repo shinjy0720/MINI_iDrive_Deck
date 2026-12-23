@@ -11,5 +11,5 @@ static const unsigned kDigitWarn = 55902u;
 static const unsigned kMarkBase = 57030u;
 static const unsigned kShiftOff = 55914u;
 static const unsigned kShiftOn = 55915u;
-static const unsigned kDefaultTarget = 5u;
-static const unsigned kShiftTargets[] = {6000, 6100, 6200, 6300, 6400, 6500, 6600, 6700, 6800, 6900, 7000, 7100, 7200, 7300, 7400, 7500, 7600, 7700, 7800, 7900, 8000};
+static const unsigned kDefaultTarget = 3u;   // 6,500
+static const unsigned kShiftTargets[] = {5000, 5500, 6000, 6500, 7000};   // 사용자 12/23: 다섯 가지만

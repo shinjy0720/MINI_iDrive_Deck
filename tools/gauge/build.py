@@ -147,10 +147,10 @@ def mini_defaults():
     gasoline = [0, 3, 1, 7, 2, 10, 9, 13, 11]
     diesel = [0, 13, 11, 3, 4, 5, 15, 7, 14]
     boost_signals = bytes([ord("B"), 2, 0] + gasoline + diesel)
-    shift = bytes([ord("G"), 1, 5, 1])      # 6,500 RPM(5), km/h
+    shift = bytes([ord("G"), 1, 3, 1])      # 6,500 RPM(5단계 중 3), km/h
     launch = bytes([ord("G"), 1, 2, 1])     # 0–100 km/h(LT_0_100 = 2)
     return {"BoostDeck.prefs": boost_prefs, "BoostDeck.signals": boost_signals,
-            "ShiftDeck.v2.prefs": shift, "LaunchDeck.prefs": launch}
+            "ShiftDeck.v3.prefs": shift, "LaunchDeck.prefs": launch}
 
 
 def write_sums(root: Path):

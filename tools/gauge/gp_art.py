@@ -263,23 +263,21 @@ SH_OFF, SH_ON = 55914, 55915
 SH_SPEED_MPH, SH_RPM_LEGEND, SH_SCALE, SH_LOWER = 55916, 55917, 55918, 55919
 SH_SPEED_KMH = 56660
 SH_BG = 56661              # 우리가 더한 바탕(원작에는 없음)
-SH_TARGETS = tuple(range(6000, 8001, 100))
-SH_PRESETS = (6000, 6200, 6400, 6500, 6700, 7000)
+SH_TARGETS = (5000, 5500, 6000, 6500, 7000)   # 사용자 12/23: 다섯 가지만(프로그램 kShiftTargets 와 같음)
+SH_PRESETS = SH_TARGETS
+SH_DEFAULT = 3   # 6,500
 SH_MAX = 7000.0
 SH_W = 1104
 # 화면 배치(우리 XML 과 같게): 불빛 y10, 숫자 y108, SHIFT y215, 막대 y262(80), 눈금 y342(40), 프리셋 줄 y386..430
 SH_MARK_Y, SH_MARK_H = 253, 177
 SH_PRESET_Y = 133          # 표시 이미지 안에서 프리셋 줄 위치(= 386-253)
 SH_PRESET_H = 44
-SH_PRESET_X0, SH_PRESET_W, SH_PRESET_GAP = 120, 136, 10   # 첫 버튼 x(패널 기준), 폭, 간격; 마지막은 '100 단위 ›'
+SH_PRESET_X0, SH_PRESET_W, SH_PRESET_GAP = 120, 136, 10   # 첫 버튼 x(패널 기준), (폭은 다섯 칸 균등), 간격
 
 
 def shift_preset_boxes():
-    boxes = []
-    for k in range(len(SH_PRESETS)):
-        x = SH_PRESET_X0 + k * (SH_PRESET_W + SH_PRESET_GAP); boxes.append((x, x + SH_PRESET_W))
-    x = SH_PRESET_X0 + len(SH_PRESETS) * (SH_PRESET_W + SH_PRESET_GAP); boxes.append((x, SH_W - 2))
-    return boxes
+    n = len(SH_PRESETS); w = (SH_W - 2 - SH_PRESET_X0 - (n - 1) * SH_PRESET_GAP) / n
+    return [(round(SH_PRESET_X0 + k * (w + SH_PRESET_GAP)), round(SH_PRESET_X0 + k * (w + SH_PRESET_GAP) + w)) for k in range(n)]
 
 
 def shift_images(theme):
@@ -326,8 +324,8 @@ def shift_images(theme):
         x = (20 + (SH_W - 40) * min(rpm, SH_MAX) / SH_MAX) * SS
         d.polygon([(x - 8 * SS, 0), (x + 8 * SS, 0), (x, 10 * SS)], fill=RED)
         for k, (bx0, bx1) in enumerate(boxes):
-            label = f"{SH_PRESETS[k]:,}" if k < len(SH_PRESETS) else "100 단위 ›"
-            on = k < len(SH_PRESETS) and SH_PRESETS[k] == rpm
+            label = f"{SH_PRESETS[k]:,}"
+            on = SH_PRESETS[k] == rpm
             button_art(d, (bx0, SH_PRESET_Y, bx1, SH_PRESET_Y + SH_PRESET_H), label, p, on=on, size=22)
         d.text((4 * SS, (SH_PRESET_Y + SH_PRESET_H / 2) * SS), "변속 알림", font=font(KB, 20), fill=WHITE if theme == "black" else (36, 36, 40, 255), anchor="lm")
         out[SH_MARK + i] = png(down(im), 64)

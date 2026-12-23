@@ -15,8 +15,8 @@
 namespace {
 const unsigned kShiftPoll=0x53484654u;
 const char kShiftWorker[]="/var/opt/hmi/data/ID5/Plugins/ShiftDeck/shift-deck-qnx";
-const char kPreferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v2.prefs";
-const char kLegacyPreferences[]="/var/opt/hmi/data/ID5/ShiftDeck.prefs";
+const char kPreferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v3.prefs";       // 5단계(5,000~7,000)
+const char kV2Preferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v2.prefs";     // 예전 21단계(6,000~8,000, 100 단위)
 const unsigned kEaseMs=50;
 }
 
@@ -197,9 +197,7 @@ public:
         typedef bool (*Handler)(void*,const bmw::Parcel&);
 #define TARGET(i) &Action::execImpl<ShiftDeck,&ShiftDeck::setTarget<i> >
         const Handler targets[]={
-            TARGET(0),TARGET(1),TARGET(2),TARGET(3),TARGET(4),TARGET(5),TARGET(6),
-            TARGET(7),TARGET(8),TARGET(9),TARGET(10),TARGET(11),TARGET(12),TARGET(13),
-            TARGET(14),TARGET(15),TARGET(16),TARGET(17),TARGET(18),TARGET(19),TARGET(20)
+            TARGET(0),TARGET(1),TARGET(2),TARGET(3),TARGET(4)
         };
 #undef TARGET
         for (unsigned i=0;i<sizeof targets/sizeof targets[0];++i) {
@@ -207,10 +205,16 @@ public:
             addHandler(400u+i,action);
         }
         if (!loadGaugePreferences(kPreferences, sizeof kShiftTargets / sizeof kShiftTargets[0], target_, metric_)) {
-            unsigned legacy;
-            static const unsigned converted[]={0,0,3,5,7};
-            if (loadGaugePreferences(kLegacyPreferences, sizeof converted / sizeof converted[0], legacy, metric_))
-                target_=converted[legacy];
+            unsigned old;   // 예전 값(6,000+100×n)을 가장 가까운 새 단계로
+            if (loadGaugePreferences(kV2Preferences, 21u, old, metric_)) {
+                const unsigned rpm=6000u+100u*old; unsigned best=0;
+                for (unsigned i=1;i<sizeof kShiftTargets/sizeof kShiftTargets[0];++i) {
+                    const unsigned d0=rpm>kShiftTargets[best] ? rpm-kShiftTargets[best] : kShiftTargets[best]-rpm;
+                    const unsigned d1=rpm>kShiftTargets[i] ? rpm-kShiftTargets[i] : kShiftTargets[i]-rpm;
+                    if (d1<d0) best=i;
+                }
+                target_=best;
+            }
         }
         action.m_exec=&Action::execImpl<ShiftDeck,&ShiftDeck::setUnits<false> >;
         addHandler(46u,action);
