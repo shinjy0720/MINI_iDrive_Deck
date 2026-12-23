@@ -38,12 +38,6 @@ STRIP_ICON_IMG_ON = 60030       # 스트립 아이콘 on(선택) png id → 6003
 STRIP_ICON_MODEL = 0x50000      # off 모델 id(구조 — 범위 밖 무방) 0x50000..3
 STRIP_ICON_MODEL_ON = 0x50008   # on 모델 id 0x50008..B
 STRIP_ACTION_BASE = 0x50010     # 스트립 내비 hmiAction id(구조)
-STRIP_W = 92                    # 스트립 폭
-STRIP_GAP = 8
-# 겹침 방지: 진입 화면 내용을 '축소'해 스트립 오른쪽에 넣는다(밀기만 하면 오른쪽이 잘릴 위험 — 사장님 지적).
-SCALE_X0 = STRIP_W + STRIP_GAP  # 내용 시작 x(스트립 오른쪽) = 100
-SCALE = round((1280 - SCALE_X0) / 1280, 5)   # 0.92188 → 원래 0..1280 을 100..1280 으로
-SCALE_Y0 = round((480 - 480 * SCALE) / 2)     # 세로 가운데 정렬 오프셋 ≈ 19
 
 
 def remap_image(base, v):
@@ -87,36 +81,6 @@ def _entry_state(host, sid):
     return None
 
 
-def _bbox(st):
-    xs = []; ys = []; x2 = []; y2 = []
-    for el in st.iter():
-        pr = el.find("properties")
-        if pr is None:
-            continue
-        d = {p.get("id"): p.get("value") for p in pr.findall("property")}
-        if "20" in d and "21" in d and d["20"].lstrip("-").isdigit() and d["21"].lstrip("-").isdigit():
-            x = int(d["20"]); y = int(d["21"]); w = int((d.get("9") or "0")); h = int((d.get("10") or "0"))
-            xs.append(x); ys.append(y); x2.append(x + w); y2.append(y + h)
-    return (min(xs), min(ys), max(x2), max(y2)) if xs else (0, 0, 1280, 480)
-
-
-def _panel_rect(st):
-    """진입 화면의 배경 패널 = 가장 큰 image 요소 (x, y, w, h)."""
-    best = None
-    for el in st.iter("image"):
-        pr = el.find("properties")
-        if pr is None:
-            continue
-        d = {p.get("id"): p.get("value") for p in pr.findall("property")}
-        try:
-            x, y, w, h = int(d["20"]), int(d["21"]), int(d["9"]), int(d["10"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if best is None or w * h > best[2] * best[3]:
-            best = (x, y, w, h)
-    return best
-
-
 # 덱별 '보이는 테두리' bbox(원본 좌표, 배경 이미지 안쪽 실제 선 기준 — 렌더 측정값).
 VISIBLE = {"BoostDeck": (29, 17, 1190, 429), "ShiftDeck": (52, 10, 1155, 429),
            "LaunchDeck": (52, 10, 1155, 429), "EngineCodes": (49, 16, 1140, 418)}
@@ -128,8 +92,7 @@ CONTENT = (STRIP_X + STRIP_W + STRIP_GAP_X, OUTER[1], OUTER[2], OUTER[3])   # �
 
 
 def fit_decks(host):
-    """실시간 게이지 배치가 기본. 다른 덱은 '보이는 테두리'를 실시간의 보이는 테두리(상·하·좌·우)에 맞춘다.
-    반환: 실시간 보이는 테두리 (L,T,R,B) — 스트립이 이 상·하단을 따른다."""
+    """덱마다 진입 화면의 '보이는 테두리'(VISIBLE)를 CONTENT 사각형에 늘이거나 줄여 맞춘다(x·y·w·h)."""
     L, T, R, B = CONTENT
     for (name, base, entry) in DECKS:
         st = _entry_state(host, base + entry)
@@ -152,13 +115,13 @@ def fit_decks(host):
                     p.set("value", str(round(v * sx)))
                 elif pid == "10":
                     p.set("value", str(round(v * sy)))
-    return (round(L), round(T), round(R), round(B))
 
 
-def add_strip(host, band):
-    """각 덱 진입 상태 좌측에 스트립 버튼(band=(T,B) 세로 범위에 4탭). 콘텐츠는 fit_decks 로 이미 맞춰짐."""
-    T, B = band
+def add_strip(host):
+    """각 덱 진입 화면 왼쪽에 탭 4개(STRIP_X, OUTER 세로 범위). 지금 덱 탭만 선택(on) 그림."""
+    T = OUTER[1]
     GAP, H, W = STRIP_GAP, STRIP_H, STRIP_W
+    assert len(DECKS) * H + (len(DECKS) - 1) * GAP == OUTER[3] - OUTER[1], "탭 높이·간격이 세로 범위와 안 맞음"
     models, actions = host.find("models"), host.find("actions")
     have_m = {m.get("id") for m in models}
     for i in range(len(DECKS)):
@@ -190,21 +153,21 @@ def add_strip(host, band):
 def merge(ko_root, text="MINI APPS"):
     from pathlib import Path
     ko_root = Path(ko_root)
-    files = [(ko_root / name / (name + ".xml"), base, entry) for (name, base, entry) in DECKS]
+    files = [(ko_root / name / (name + ".xml"), base) for (name, base, _) in DECKS]
     root = ET.parse(str(files[0][0])).getroot()      # <pluginApps> (Boost, 호스트)
     host = root.find("pluginApp")
     host.set("text", text)
     offset_app(host, 0)                               # 호스트: imageId REMAP(0 은 빈 표)·구조 그대로
     hA, hM, hS = host.find("actions"), host.find("models"), host.find("hmiStates")
-    for path, base, _ in files[1:]:
+    for path, base in files[1:]:
         app = ET.parse(str(path)).getroot().find("pluginApp")
         offset_app(app, base)
         _drop_cover(app)
         for child in app.find("actions"):   hA.append(copy.deepcopy(child))
         for child in app.find("models"):    hM.append(copy.deepcopy(child))
         for child in app.find("hmiStates"): hS.append(copy.deepcopy(child))
-    L, T, R, B = fit_decks(host)
-    add_strip(host, (T, B))
+    fit_decks(host)
+    add_strip(host)
     return root
 
 
@@ -265,10 +228,39 @@ def strip_icons():
     return {int(n[:-4]): zf.read(n) for n in zf.namelist() if n.endswith(".png") and n[:-4].isdigit()}
 
 
+def check_native_sync():
+    """파이썬 표(DECKS base·REMAP·변속 알림)와 네이티브 소스가 같은지 — 다르면 그림이 엉뚱하게 뜨거나 버튼이 안 먹음."""
+    import re
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[2] / "native" / "src" / "plugins"
+    errs = []
+    kb = re.search(r"kBase\[4\]\s*=\s*\{([^}]*)\}", (src / "mini_apps.cpp").read_text(encoding="utf-8"))
+    if not kb or [int(v.strip().rstrip("u"), 0) for v in kb.group(1).split(",")] != [b for _, b, _ in DECKS]:
+        errs.append("mini_apps.cpp kBase ≠ DECKS")
+    deck = (src / "deck_base.h").read_text(encoding="utf-8")
+    for base, table in REMAP.items():
+        if not table:
+            continue
+        m = re.search(r"base_ == 0x%x\)\s*\{(.*?)\}" % base, deck)
+        native = {}
+        for a, b_, c in re.findall(r"id >= (\d+) && id <= (\d+)\) return (\d+)", m.group(1) if m else ""):
+            native.update({k: int(c) + k - int(a) for k in range(int(a), int(b_) + 1)})
+        native.update({int(a): int(b_) for a, b_ in re.findall(r"id == (\d+)\) return (\d+)", m.group(1) if m else "")})
+        if native != table:
+            errs.append("deck_base.h remap_image(0x%x) ≠ REMAP" % base)
+    import gp_art
+    st = re.search(r"kShiftTargets\[\]\s*=\s*\{([^}]*)\}", (src / "shift_assets.h").read_text(encoding="utf-8"))
+    if not st or tuple(int(v) for v in st.group(1).split(",")) != gp_art.SH_TARGETS:
+        errs.append("shift_assets.h kShiftTargets ≠ gp_art.SH_TARGETS")
+    if errs:
+        raise SystemExit("MINIApps 네이티브 불일치: " + "; ".join(errs))
+
+
 def build_miniapps(ko, native_out, optimize=True):
     """ko 아래 4덱 폴더(KO 변환 완료)를 MINIApps/ 하나로 병합. 각 덱 폴더는 워커(-qnx)만 남긴다. 엠비언트는 안 건드림."""
     import shutil, zipfile
     from pathlib import Path
+    check_native_sync()
     ko = Path(ko)
     app = ko / "MINIApps"
     app.mkdir(exist_ok=True)

@@ -17,7 +17,7 @@ extern miniapps::SubApp* make_EngineCodes(bmw::IDispatcher&, bmw::BasicString<ch
 
 namespace {
 
-// 덱별 id 베이스 — 병합 XML(gp_xml)의 오프셋과 반드시 일치해야 한다. 덱 안의 모든 모델/컴포넌트/액션/상태 id 는 10000 미만이라
+// 덱별 id 베이스 — 병합 XML(merge_apps.DECKS)의 오프셋과 같아야 한다(build_miniapps 가 대조). 덱 안의 모든 모델/컴포넌트/액션/상태 id 는 10000 미만이라
 // 0x10000(65536) 간격이면 서로 안 겹친다. ImageID/TextID 의 '값'(그림·문자 리소스)은 오프셋하지 않는다(공유 풀, 팩 병합에서 따로).
 const unsigned kBase[4] = { 0x00000u, 0x10000u, 0x20000u, 0x30000u };  // 엠비언트는 용량 때문에 합본 제외(별도 앱)
 
@@ -47,11 +47,18 @@ public:
         return true;
     }
 
-    // 각 덱의 자기 poll 메시지는 덱마다 고유 키라, 키 맞는 덱만 처리하고 나머지는 false 를 돌려준다(DECK_BASE::invokeDataUpdate).
+    // 덱마다 작업 프로세스(수집기·워커)를 띄우므로, 앱이 끝날 때 넷 모두 정리하게 넘긴다.
+    virtual bool onFinalize() {
+        for (int i = 0; i < 4; ++i)
+            if (deck_[i]) deck_[i]->onFinalize();
+        return true;   // 단독 덱들과 같게(기본 onFinalize 는 부르지 않음)
+    }
+
+    // 각 덱의 poll 메시지는 덱마다 고유 키 — 키 맞는 덱이 처리. 아무 덱 것도 아니면 프레임워크 기본 처리로(단독 앱 때와 같음).
     virtual bool invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
         for (int i = 0; i < 4; ++i)
             if (deck_[i] && deck_[i]->invokeDataUpdate(key, data)) return true;
-        return false;
+        return bmw::PluginApp::invokeDataUpdate(key, data);
     }
 };
 

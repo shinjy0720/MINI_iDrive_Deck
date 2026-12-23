@@ -272,7 +272,7 @@ SH_W = 1104
 SH_MARK_Y, SH_MARK_H = 253, 177
 SH_PRESET_Y = 133          # 표시 이미지 안에서 프리셋 줄 위치(= 386-253)
 SH_PRESET_H = 44
-SH_PRESET_X0, SH_PRESET_W, SH_PRESET_GAP = 120, 136, 10   # 첫 버튼 x(패널 기준), (폭은 다섯 칸 균등), 간격
+SH_PRESET_X0, SH_PRESET_GAP = 120, 10   # 첫 버튼 x(패널 기준), 간격 — 폭은 다섯 칸 균등(shift_preset_boxes)
 
 
 def shift_preset_boxes():
@@ -441,7 +441,7 @@ def launch_images(theme):
         out[L_STATUS + k] = png(down(im))
     for step in range(L_BAR_STEPS + 1):
         im, d = canvas(1008, 22)
-        race_bar(d, 1 * SS, 1 * SS, 1006 * SS, 20 * SS, step / L_BAR_STEPS, p, slant=13 * SS, edge=False)   # 가장자리 1px 투명 — 차가 늘려 그릴 때 반대쪽 끝 색이 번지지 않게
+        race_bar(d, 1 * SS, 1 * SS, 1006 * SS, 20 * SS, step / L_BAR_STEPS, p, slant=13 * SS, edge=False)   # 가장자리 1px 투명(차가 늘려 그릴 때 반대쪽 끝 색 번짐 방지)
         out[L_BAR + step] = png(clear_edges(down(im), 1), 16)
     out[L_CLEAR] = png(Image.new("RGBA", (1, 1), CLEAR))
     return out
@@ -479,7 +479,7 @@ def cover():
 
 
 def strip_images():
-    """좌측 스트립 탭(GP 스타일). 덱마다 off/on 2벌 — off: 다크+좌측 레드바, on: GP 레드 채움(선택 강조). 글자 크기 통일(가장 긴 라벨 기준)."""
+    """왼쪽 탭(GP). 덱마다 off/on — off: 투명 + 왼쪽 위 대각선 빨간 바, on: 빨강 채움. 글자 크기는 가장 긴 이름에 맞춰 통일."""
     import merge_apps as M
     p = pal("black"); W, H = M.STRIP_W, M.STRIP_H
     labels = M.STRIP_LABELS
