@@ -39,7 +39,11 @@ STRIP_ICON_MODEL = 0x50000      # off 모델 id(구조 — 범위 밖 무방) 0x
 STRIP_ICON_MODEL_ON = 0x50008   # on 모델 id 0x50008..B
 STRIP_ACTION_BASE = 0x50010     # 스트립 내비 hmiAction id(구조)
 STRIP_W = 92                    # 스트립 폭
-SHIFT_X = 80                   # 덱 내용을 오른쪽으로 밀어 스트립 자리 확보(겹침 방지). Boost(최대폭 1172@x24) 기준 24+80+1172=1276<1280
+STRIP_GAP = 8
+# 겹침 방지: 진입 화면 내용을 '축소'해 스트립 오른쪽에 넣는다(밀기만 하면 오른쪽이 잘릴 위험 — 사장님 지적).
+SCALE_X0 = STRIP_W + STRIP_GAP  # 내용 시작 x(스트립 오른쪽) = 100
+SCALE = round((1280 - SCALE_X0) / 1280, 5)   # 0.92188 → 원래 0..1280 을 100..1280 으로
+SCALE_Y0 = round((480 - 480 * SCALE) / 2)     # 세로 가운데 정렬 오프셋 ≈ 19
 
 
 def remap_image(base, v):
@@ -105,10 +109,22 @@ def add_strip(host):
         comps = st.find("components")
         if comps is None:
             comps = ET.SubElement(st, "components")
-        # 진입 화면 기존 요소를 오른쪽으로 밀어 스트립 자리 확보(겹침 방지). 스트립 버튼은 아래에서 x=0 으로 추가.
-        for pr in st.iter("property"):
-            if pr.get("id") == "20":
-                pr.set("value", str(int(pr.get("value")) + SHIFT_X))
+        # 진입 화면 기존 요소를 '축소'해 스트립 오른쪽에 배치(겹침·잘림 방지). 스트립 버튼은 아래에서 원래 좌표로 추가.
+        for el in st.iter():
+            props = el.find("properties")
+            if props is None:
+                continue
+            for pr in props.findall("property"):
+                pid, v = pr.get("id"), pr.get("value")
+                if v is None or not v.lstrip("-").isdigit():
+                    continue
+                v = int(v)
+                if pid == "20":                       # x
+                    pr.set("value", str(round(SCALE_X0 + v * SCALE)))
+                elif pid == "21":                     # y
+                    pr.set("value", str(round(SCALE_Y0 + v * SCALE)))
+                elif pid in ("9", "10"):              # w, h
+                    pr.set("value", str(round(v * SCALE)))
         for i in range(len(DECKS)):
             y = BTN_Y0 + i * (BTN_H + GAP)
             bid = STRIP_ACTION_BASE + 0x1000 + di * 0x100 + i
