@@ -9,11 +9,14 @@
 
 #ifdef MINIAPPS
 
-// 각 덱 .cpp 의 #ifdef MINIAPPS 에서 정의한 팩토리(외부 링크). 생성자 인자는 SubApp 이 무시하지만 시그니처는 맞춰 넘긴다.
-extern miniapps::SubApp* make_BoostDeck  (bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
-extern miniapps::SubApp* make_ShiftDeck  (bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
-extern miniapps::SubApp* make_LaunchDeck (bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
-extern miniapps::SubApp* make_EngineCodes(bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
+// 각 덱 .cpp 의 #ifdef MINIAPPS 에서 정의한 팩토리. 덱 쪽이 extern "C" { } 안에 정의하므로 여기도 C 이름으로 선언해야 한다
+// (12/24: C++ 이름으로 선언해 .so 에 make_* 가 '없는 이름'으로 남았고, 실차에서 앱이 아예 로드 안 됨 — build.sh 가 이제 잡음).
+extern "C" {
+miniapps::SubApp* make_BoostDeck  (bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
+miniapps::SubApp* make_ShiftDeck  (bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
+miniapps::SubApp* make_LaunchDeck (bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
+miniapps::SubApp* make_EngineCodes(bmw::IDispatcher&, bmw::BasicString<char>, bmw::RHMIInterfaceVersion, const bmw::Bundle&, const bmw::Bundle&);
+}
 
 namespace {
 

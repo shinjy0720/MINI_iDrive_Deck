@@ -53,6 +53,15 @@ done
   out/core.o out/launch_timer.o out/rt.o out/rt_s.o "${L[@]}"
 
 ls -l out/*.so
+# 12/24: 각 .so 에 남은 '없는 이름'(정의 안 된 심볼)이 헤드유닛 라이브러리(스텁이 흉내 낸 이름)에 없는 것이면 멈춤 — 실차에서는
+# 그런 .so 가 로드되지 않아 앱이 메뉴에서 통째로 빠진다(MINI APPS 0.8.0/0.8.1: make_* 를 C++ 이름으로 찾아 안 뜸).
+NM=$(command -v llvm-nm-18 || command -v llvm-nm)
+HAVE=$($NM -D --defined-only out/stubs/lib*.so* 2>/dev/null | awk 'NF==3{print $3}' | sort -u)
+for so in out/*.so; do
+  MISS=$($NM -D -u "$so" | awk '{print $NF}' | sort -u | grep -vxF -e "$HAVE" | grep -v -e '^__aeabi_' -e '^__udivmoddi4$' -e '^__divmoddi4$' -e '^__cxa_pure_virtual$' -e '^__dso_handle$' -e '^_ITM_' -e '^__gmon_start__$' || true)
+  if [ -n "$MISS" ]; then echo "정의 안 된 이름이 남은 $so:"; echo "$MISS" | head -20; exit 1; fi
+done
+echo "정의 안 된 이름 점검 OK"
 # 12/20: ambient-bdc-qnx — 엠비언트 조사용 읽기 전용 도구(헤드유닛 MOST 진단 통로로 UDS 22). 실행 파일: 우리 _start(crt_start.S) +
 # src/most(ID6 Apps, MIT) + 헤드유닛의 libc.so.3·libsocket.so.3(DSI 라이브러리가 libsocket 을 씀), 로더 /usr/lib/ldqnx.so.2.
 "${CC[@]}" -Isrc/most -DGAUGE_TAG="\"${GAUGE_TAG:-gauge-dev}\"" -c src/tools/ambient_bdc.c -o out/ambient_bdc.o
