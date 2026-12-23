@@ -223,7 +223,7 @@ def main():
         picked.append(ambient_app.APP)
         # 5종을 하나로: MINI APPS(미니 앱스) 병합 앱 — 좌측 스트립으로 덱 전환. 개별 덱 폴더는 워커(-qnx)만 남김
         merge_apps.build_miniapps(ko, NATIVE_OUT)
-        picked = ["MINIApps"]
+        picked = ["MINIApps", ambient_app.APP]
         (ko / "_defaults").mkdir()
         for fname, data in mini_defaults().items():
             (ko / "_defaults" / fname).write_bytes(data)

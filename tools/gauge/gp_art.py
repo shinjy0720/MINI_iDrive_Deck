@@ -466,6 +466,26 @@ def cover():
     return Image.new("RGBA", (1280, 480), (24, 24, 27, 244))
 
 
+def strip_images():
+    """좌측 스트립 탭 5개(색 탭 + 한글 라벨, Noto CJK). {imageId: png} — merge_apps.STRIP_ICON_BASE 기준."""
+    import merge_apps as M
+    KB = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+    W, H = 92, 78
+    cols = [(0.20,0.55,0.90),(0.90,0.45,0.20),(0.30,0.75,0.40),(0.80,0.30,0.35),(0.60,0.45,0.85)]
+    out = {}
+    for i, label in enumerate(M.STRIP_LABELS):
+        im = Image.new("RGBA", (W*SS, H*SS), (0,0,0,0)); d = ImageDraw.Draw(im)
+        r,g,b = [int(c*255) for c in cols[i]]
+        x0,y0,x1,y1,rad = 5*SS,7*SS,(W-5)*SS,(H-7)*SS,9*SS
+        d.rounded_rectangle([x0,y0,x1,y1], radius=rad, fill=(r,g,b,235))
+        sz = 17*SS; f = ImageFont.truetype(KB, sz, index=1)
+        while d.textlength(label, font=f) > (W-10)*SS and sz > 10*SS:
+            sz -= SS; f = ImageFont.truetype(KB, sz, index=1)
+        d.text((W/2*SS, H/2*SS), label, font=f, fill=(255,255,255,255), anchor="mm")
+        out[M.STRIP_ICON_IMG + i] = png(down(im))
+    return out
+
+
 def main():
     # 테마 하나(사용자 12/19 — 칸까지 투명이라 화이트/블랙을 나눌 필요 없음). 글자 흰색·어두운 테두리 = 예전 블랙 계열.
     for theme in ("black",):
@@ -478,6 +498,13 @@ def main():
                     info = ZipInfo(f"{ident}.png", date_time=(2026, 12, 19, 0, 0, 0))
                     zf.writestr(info, imgs[ident], ZIP_DEFLATED)
             print(theme, app, len(imgs), "images", z.stat().st_size // 1024, "kB")
+    # 스트립 아이콘(테마 무관, 공유) → art/strip.zip
+    simgs = strip_images()
+    sz = OUT / "strip.zip"
+    with ZipFile(sz, "w", ZIP_DEFLATED) as zf:
+        for ident in sorted(simgs):
+            zf.writestr(ZipInfo(f"{ident}.png", date_time=(2026, 12, 19, 0, 0, 0)), simgs[ident], ZIP_DEFLATED)
+    print("strip", len(simgs), "icons", sz.stat().st_size // 1024, "kB")
 
 
 if __name__ == "__main__":

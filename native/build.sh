@@ -41,16 +41,16 @@ L=(-Lout/stubs -l:libAppFramework.A.so -l:libCoreFramework.A.so -l:libsocket.so.
 "${LD[@]}" -soname libEngineCodes.so -o out/libEngineCodes.so out/EngineCodes.o out/rt.o out/rt_s.o "${L[@]}"
 "${LD[@]}" -soname libMINIAmbient.so -o out/libMINIAmbient.so out/MINIAmbient.o out/most_*.o out/rt.o out/rt_s.o "${L[@]}"
 
-# MINI APPS (2026-12-23): 5덱을 한 앱으로 묶은 병합 .so. 같은 소스를 -DMINIAPPS 로 다시 컴파일(덱=SubApp, 호스트=실제 앱) →
+# MINI APPS (2026-12-23): 게이지 4덱(엠비언트 제외 — 용량)을 한 앱으로 묶은 병합 .so. 같은 소스를 -DMINIAPPS 로 다시 컴파일(덱=SubApp, 호스트=실제 앱) →
 # out/m/ 에 따로 빌드해 일반 5앱 객체는 건드리지 않는다. 스텁은 일반 빌드 것을 그대로 쓴다(심볼 집합 동일).
 MXX=("${CXX[@]}" -Isrc/most -DMINIAPPS)
 mkdir -p out/m
-for p in boost_deck:BoostDeck shift_deck:ShiftDeck launch_deck:LaunchDeck engine_codes:EngineCodes ambient:MINIAmbient mini_apps:mini_apps; do
+for p in boost_deck:BoostDeck shift_deck:ShiftDeck launch_deck:LaunchDeck engine_codes:EngineCodes mini_apps:mini_apps; do
   "${MXX[@]}" -c src/plugins/${p%%:*}.cpp -o out/m/${p##*:}.o
 done
 "${LD[@]}" -soname libMINIApps.so -o out/libMINIApps.so \
-  out/m/BoostDeck.o out/m/ShiftDeck.o out/m/LaunchDeck.o out/m/EngineCodes.o out/m/MINIAmbient.o out/m/mini_apps.o \
-  out/core.o out/launch_timer.o out/most_*.o out/rt.o out/rt_s.o "${L[@]}"
+  out/m/BoostDeck.o out/m/ShiftDeck.o out/m/LaunchDeck.o out/m/EngineCodes.o out/m/mini_apps.o \
+  out/core.o out/launch_timer.o out/rt.o out/rt_s.o "${L[@]}"
 
 ls -l out/*.so
 # 12/20: ambient-bdc-qnx — 엠비언트 조사용 읽기 전용 도구(헤드유닛 MOST 진단 통로로 UDS 22). 실행 파일: 우리 _start(crt_start.S) +
