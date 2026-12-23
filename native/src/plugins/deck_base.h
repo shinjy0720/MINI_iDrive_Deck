@@ -40,7 +40,9 @@ public:
     void updateModel(unsigned m, const bmw::BasicString<char>& s){ if (host_) host_->updateModel(base_ + m, s); }
     void updateModel(unsigned m, int v)                          { if (host_) host_->updateModel(base_ + m, v); }
     void updateModel(unsigned m, bool v)                         { if (host_) host_->updateModel(base_ + m, v); }
-    void updateModel(unsigned m, const bmw::ImageID& i)          { if (host_) host_->updateModel(base_ + m, i); }
+    // 그림(ImageID) 값도 base 를 더한다 — 덱들이 imageId 범위(55000~58000)를 겹쳐 써서, 병합 팩에서 충돌 안 나게 덱별로 민다.
+    // 모든 ImageID 값이 덱 팩 그림(≥55000)이라 프레임워크 공유 그림 예외 없음. Boost(base 0)는 그대로.
+    void updateModel(unsigned m, const bmw::ImageID& i)          { if (host_) { bmw::ImageID j = i; j.id += base_; host_->updateModel(base_ + m, j); } }
     void updateModel(unsigned m, const bmw::TextID& t)           { if (host_) host_->updateModel(base_ + m, t); }
     void setProperty(unsigned c, unsigned p, const bmw::Parcel& v){ if (host_) host_->setProperty(base_ + c, p, v); }
     void triggerEvent(unsigned e)                                { if (host_) host_->triggerEvent(base_ + e); }
