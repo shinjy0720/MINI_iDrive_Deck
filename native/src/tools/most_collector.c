@@ -349,6 +349,14 @@ static void build_list(unsigned mask, int diesel)
 #undef W
 }
 
+/* MOST 등록 풀기. 라이브러리 보내기에 시간 한도가 없어 5초로 묶음(넘으면 SIGALRM 으로 끝남). */
+static void close_link(void)
+{
+    alarm(5);
+    most_close();
+    alarm(0);
+}
+
 int main(int argc, char **argv)
 {
     unsigned mask = 0, i;
@@ -373,7 +381,7 @@ int main(int argc, char **argv)
         if (orc != MOST_UP) {
             snprintf(st_last, sizeof st_last, "MOST open %d", (int)orc);
             write_status();
-            most_close();
+            close_link();
             if (orc == MOST_NO_LIBRARY) return 1;
             for (i = 0; i < 20 && g_running; ++i) sleep_ms(100);
             continue;
@@ -381,19 +389,16 @@ int main(int argc, char **argv)
         snprintf(st_last, sizeof st_last, "MOST up");
         while (g_running && getppid() == parent) {
             uint64_t t = now_ms();
-            if (run_kind(PID, t) < 0 || run_kind(DID, t) < 0) break;
+            if (run_kind(PID, t) < 0 || run_kind(DID, t) < 0) break;   /* 통로 닫힘: 다시 열기 */
             st_cycle_ms = now_ms() - t;
             send_frame();
             write_status();
             if (st_cycle_ms < 30) sleep_ms(30 - (unsigned)st_cycle_ms);   /* 다 실패·멈춤이어도 헛돌지 않게 */
         }
-        g_f.valid = 0;
+        g_f.valid = 0;   /* 값 없음을 게이지에 알림 */
         send_frame();
-        alarm(5);
-        most_close();
-        alarm(0);
+        close_link();
     }
     write_status();
-    if (!g_running || getppid() != parent) { alarm(5); most_close(); }
     return 0;
 }
