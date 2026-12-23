@@ -116,7 +116,7 @@ class BoostDeck : public DECK_BASE {
     uint64_t retry_at_;
     unsigned char signals_[2][kBarCount];
     bool diesel_;
-    bool most_ = false;   // 컬렉터가 MOST 로 읽는 중(느림)
+    bool most_;   // 컬렉터가 MOST 로 읽는 중(느림)
     unsigned editing_;
     void loadAssignments();
     void updateAssignments();
@@ -140,7 +140,7 @@ public:
         : DECK_BASE(d,name,maj,mn,rhmi,cfg,res), fd_(-1), poll_generation_(0),
           received_(0), refreshed_(0), collector_(-1), stopping_(false), gauges_visible_(false),
           tone_(-1), last_tone_(0), alert_mask_(0),
-          retry_at_(0), diesel_(false), editing_(kBarCount) {
+          retry_at_(0), diesel_(false), most_(false), editing_(kBarCount) {
         resetDisplay();
     }
     virtual ~BoostDeck() { shutdown(); }
