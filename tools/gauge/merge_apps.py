@@ -38,6 +38,8 @@ STRIP_ICON_IMG_ON = 60030       # 스트립 아이콘 on(선택) png id → 6003
 STRIP_ICON_MODEL = 0x50000      # off 모델 id(구조 — 범위 밖 무방) 0x50000..3
 STRIP_ICON_MODEL_ON = 0x50008   # on 모델 id 0x50008..B
 STRIP_ACTION_BASE = 0x50010     # 스트립 내비 hmiAction id(구조)
+STRIP_W = 92                    # 스트립 폭
+SHIFT_X = 80                   # 덱 내용을 오른쪽으로 밀어 스트립 자리 확보(겹침 방지). Boost(최대폭 1172@x24) 기준 24+80+1172=1276<1280
 
 
 def remap_image(base, v):
@@ -103,6 +105,10 @@ def add_strip(host):
         comps = st.find("components")
         if comps is None:
             comps = ET.SubElement(st, "components")
+        # 진입 화면 기존 요소를 오른쪽으로 밀어 스트립 자리 확보(겹침 방지). 스트립 버튼은 아래에서 x=0 으로 추가.
+        for pr in st.iter("property"):
+            if pr.get("id") == "20":
+                pr.set("value", str(int(pr.get("value")) + SHIFT_X))
         for i in range(len(DECKS)):
             y = BTN_Y0 + i * (BTN_H + GAP)
             bid = STRIP_ACTION_BASE + 0x1000 + di * 0x100 + i
