@@ -87,8 +87,57 @@ def _entry_state(host, sid):
     return None
 
 
-def add_strip(host):
-    """각 덱 진입 상태에 좌측 스트립(덱 수만큼 버튼 → 다른 덱 진입 상태로 hmiAction)."""
+def _bbox(st):
+    xs = []; ys = []; x2 = []; y2 = []
+    for el in st.iter():
+        pr = el.find("properties")
+        if pr is None:
+            continue
+        d = {p.get("id"): p.get("value") for p in pr.findall("property")}
+        if "20" in d and "21" in d and d["20"].lstrip("-").isdigit() and d["21"].lstrip("-").isdigit():
+            x = int(d["20"]); y = int(d["21"]); w = int((d.get("9") or "0")); h = int((d.get("10") or "0"))
+            xs.append(x); ys.append(y); x2.append(x + w); y2.append(y + h)
+    return (min(xs), min(ys), max(x2), max(y2)) if xs else (0, 0, 1280, 480)
+
+
+def fit_decks(host):
+    """모든 덱 진입 화면 콘텐츠를 '실시간(Boost)' 사각 영역에 맞춘다(상·하·좌·우). 반환: (L,T,R,B)."""
+    boost_entry = DECKS[0][1] + DECKS[0][2]
+    bl, bt, br, bb = _bbox(_entry_state(host, boost_entry))        # 부스트 원본 콘텐츠 bbox
+    # 타깃 = 부스트를 스트립 오른쪽으로 축소 배치한 사각형(실시간 게이지 기준)
+    L = round(SCALE_X0 + bl * SCALE); T = round(SCALE_Y0 + bt * SCALE)
+    R = round(SCALE_X0 + br * SCALE); B = round(SCALE_Y0 + bb * SCALE)
+    for (name, base, entry) in DECKS:
+        st = _entry_state(host, base + entry)
+        l, t, r, bm = _bbox(st)
+        sx = (R - L) / (r - l) if r != l else 1.0
+        sy = (B - T) / (bm - t) if bm != t else 1.0
+        for el in st.iter():
+            pr = el.find("properties")
+            if pr is None:
+                continue
+            for p in pr.findall("property"):
+                pid, v = p.get("id"), p.get("value")
+                if v is None or not v.lstrip("-").isdigit():
+                    continue
+                v = int(v)
+                if pid == "20":
+                    p.set("value", str(round(L + (v - l) * sx)))
+                elif pid == "21":
+                    p.set("value", str(round(T + (v - t) * sy)))
+                elif pid == "9":
+                    p.set("value", str(round(v * sx)))
+                elif pid == "10":
+                    p.set("value", str(round(v * sy)))
+    return (L, T, R, B)
+
+
+def add_strip(host, band):
+    """각 덱 진입 상태 좌측에 스트립 버튼(band=(T,B) 세로 범위에 4탭). 콘텐츠는 fit_decks 로 이미 맞춰짐."""
+    T, B = band
+    GAP = 10
+    H = round((B - T - (len(DECKS) - 1) * GAP) / len(DECKS))
+    W = 92
     models, actions = host.find("models"), host.find("actions")
     have_m = {m.get("id") for m in models}
     for i in range(len(DECKS)):
@@ -101,39 +150,20 @@ def add_strip(host):
         aid = str(STRIP_ACTION_BASE + i)
         if aid not in have_a:
             ET.SubElement(actions, "hmiAction", id=aid, target=str(tgt))
-    BTN_X, BTN_W, BTN_H, BTN_Y0, GAP = 0, 92, 91, 21, 10   # 게이지 내용 라인에 맞춤(top21~bottom415): 4*91+3*10=394
     for di, (name, base, entry) in enumerate(DECKS):
         st = _entry_state(host, base + entry)
-        if st is None:
-            raise SystemExit("진입 상태 없음: %s %d" % (name, base + entry))
         comps = st.find("components")
         if comps is None:
             comps = ET.SubElement(st, "components")
-        # 진입 화면 기존 요소를 '축소'해 스트립 오른쪽에 배치(겹침·잘림 방지). 스트립 버튼은 아래에서 원래 좌표로 추가.
-        for el in st.iter():
-            props = el.find("properties")
-            if props is None:
-                continue
-            for pr in props.findall("property"):
-                pid, v = pr.get("id"), pr.get("value")
-                if v is None or not v.lstrip("-").isdigit():
-                    continue
-                v = int(v)
-                if pid == "20":                       # x
-                    pr.set("value", str(round(SCALE_X0 + v * SCALE)))
-                elif pid == "21":                     # y
-                    pr.set("value", str(round(SCALE_Y0 + v * SCALE)))
-                elif pid in ("9", "10"):              # w, h
-                    pr.set("value", str(round(v * SCALE)))
         for i in range(len(DECKS)):
-            y = BTN_Y0 + i * (BTN_H + GAP)
+            y = T + i * (H + GAP)
             bid = STRIP_ACTION_BASE + 0x1000 + di * 0x100 + i
-            model = (STRIP_ICON_MODEL_ON if i == di else STRIP_ICON_MODEL) + i   # 지금 덱 탭은 on(선택 강조)
-            b = ET.SubElement(comps, "button", id=str(bid),
-                              action=str(STRIP_ACTION_BASE + i), imageModel=str(model))
-            p = ET.SubElement(b, "properties")
-            for pid, val in (("20", BTN_X), ("21", y), ("9", BTN_W), ("10", BTN_H), ("2", "true"), ("3", "true")):
-                ET.SubElement(p, "property", id=str(pid), value=str(val))
+            model = (STRIP_ICON_MODEL_ON if i == di else STRIP_ICON_MODEL) + i
+            bt_ = ET.SubElement(comps, "button", id=str(bid),
+                                action=str(STRIP_ACTION_BASE + i), imageModel=str(model))
+            pr = ET.SubElement(bt_, "properties")
+            for pid, val in (("20", 0), ("21", y), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
+                ET.SubElement(pr, "property", id=str(pid), value=str(val))
 
 
 def merge(ko_root, text="MINI APPS"):
@@ -152,7 +182,8 @@ def merge(ko_root, text="MINI APPS"):
         for child in app.find("actions"):   hA.append(copy.deepcopy(child))
         for child in app.find("models"):    hM.append(copy.deepcopy(child))
         for child in app.find("hmiStates"): hS.append(copy.deepcopy(child))
-    add_strip(host)
+    L, T, R, B = fit_decks(host)
+    add_strip(host, (T, B))
     return root
 
 
