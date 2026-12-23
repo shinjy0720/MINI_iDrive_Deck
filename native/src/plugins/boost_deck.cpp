@@ -2,6 +2,7 @@
 // Network diagnostics run in the separate collector process, never in HmiMain3D.
 #include "plugin_factory.h"
 #include "deck_base.h"
+#include "deck_dir.h"
 #include "deck_accent.h"
 #include "gauge_core.h"
 #include "dial_scales.h"
@@ -40,7 +41,7 @@ const unsigned kActivePollIntervalMs = 25u;
 const unsigned kIdlePollIntervalMs = 250u;
 // Without a new packet the display only changes when a reading goes stale (2.5 s or more).
 const unsigned kStaleCheckMs = 250u;
-const char kCollector[] = "/var/opt/hmi/data/ID5/Plugins/BoostDeck/boostdeck-collector-qnx";
+const char kCollector[] = DECK_DIR("BoostDeck") "boostdeck-collector-qnx";
 const char kPreferences[] = "/var/opt/hmi/data/ID5/BoostDeck.prefs";
 const unsigned kBarCount = 9;
 const unsigned kVerticalSlot = 8;
@@ -358,7 +359,7 @@ bool BoostDeck::gaugeVisibility(const bmw::Parcel& event) {
 void BoostDeck::startVisibleCollector() {
     if (!gauges_visible_ || collector_>0 || fd_<0 ||
         bd_mono_ms()<retry_at_) return;
-    const DiagnosticGateway gateway("/var/opt/hmi/data/ID5/Plugins/" "BoostDeck" "/gateway-ip.txt");
+    const DiagnosticGateway gateway(DECK_DIR("BoostDeck") "gateway-ip.txt");
     unsigned mask=0;
     for (unsigned i=0;i<kBarCount;++i) mask |= 1u << signals_[diesel_][i];
     for (unsigned i=0;i<3;++i)

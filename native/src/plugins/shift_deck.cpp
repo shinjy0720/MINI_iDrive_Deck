@@ -1,5 +1,6 @@
 #include "plugin_factory.h"
 #include "deck_base.h"
+#include "deck_dir.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
 #include "drive_frame.h"
@@ -14,7 +15,7 @@
 
 namespace {
 const unsigned kShiftPoll=0x53484654u;
-const char kShiftWorker[]="/var/opt/hmi/data/ID5/Plugins/ShiftDeck/shift-deck-qnx";
+const char kShiftWorker[]=DECK_DIR("ShiftDeck") "shift-deck-qnx";
 const char kPreferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v3.prefs";       // 5단계(5,000~7,000)
 const char kV2Preferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v2.prefs";     // 예전 21단계(6,000~8,000, 100 단위)
 const unsigned kEaseMs=50;
@@ -235,7 +236,7 @@ public:
         reap();
         uint64_t now=bd_mono_ms();
         if (visible_ && child_<=0 && now>=retry_at_) {
-            const DiagnosticGateway gateway("/var/opt/hmi/data/ID5/Plugins/" "ShiftDeck" "/gateway-ip.txt");
+            const DiagnosticGateway gateway(DECK_DIR("ShiftDeck") "gateway-ip.txt");
             const char* args[]={kShiftWorker,"--host",gateway.host(),"--transport",gateway.transport(),0};  // MINI: MOST
             child_=launch(args,-1);
             retry_at_=now+1000;

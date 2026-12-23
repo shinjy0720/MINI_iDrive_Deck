@@ -135,17 +135,35 @@ VISIBLE = {"BoostDeck": (29, 17, 1190, 429), "ShiftDeck": (52, 10, 1155, 429),
 # 전체(탭 + 게이지) = gauge-v53 변속 게이지 범위 52~1156 × 10~430 (사용자 12/23 — 단독 앱 때와 같은 크기).
 OUTER = (52, 10, 1156, 430)
 STRIP_X, STRIP_W, STRIP_GAP_X = 52, 92, 24          # 탭 줄 x·폭, 탭과 게이지 사이
-STRIP_GAP, STRIP_H = 12, 96                          # 탭 4개: 4×96 + 3×12 = 420 = 세로 범위
-CONTENT = (STRIP_X + STRIP_W + STRIP_GAP_X, OUTER[1], OUTER[2], OUTER[3])   # 덱마다 보이는 테두리를 여기에 맞춤
+# 12/24 실차: iDrive 는 그림을 칸에 맞출 때 가로세로 비율을 지킴(짧은 쪽에 맞춤, 왼쪽 위 기준). 가로·세로를 다르게 줄였더니
+# 그림은 덜 늘고 버튼 칸(빨간 선택 표시)만 아래로 내려감 → 덱마다 가로세로 같은 배율로만 줄인다.
+# 실시간 게이지 상자(BOX): 탭 오른쪽~1156 폭에 맞춘 배율로, 세로는 10~430 의 가운데. 다른 덱은 이 상자 안에 같은 배율로 맞춰 가운데.
+_CL, _CR = STRIP_X + STRIP_W + STRIP_GAP_X, OUTER[2]
+
+
+def _box():
+    bl, bt, br, bb = VISIBLE["BoostDeck"]
+    k = min((_CR - _CL) / (br - bl), (OUTER[3] - OUTER[1]) / (bb - bt))
+    h = (bb - bt) * k
+    top = OUTER[1] + ((OUTER[3] - OUTER[1]) - h) / 2
+    return (_CL, round(top), _CR, round(top + h))
+
+
+BOX = _box()                                          # 실시간 게이지가 보이는 상자 = 다른 덱·탭의 기준
+STRIP_GAP = 12
+STRIP_H = (BOX[3] - BOX[1] - 3 * STRIP_GAP) // 4      # 탭 4개를 상자 위아래에 맞춤(남는 1~3 px 는 간격에)
+CONTENT = BOX
 
 
 def fit_decks(host, idmap):
-    """덱마다 진입 화면의 '보이는 테두리'(VISIBLE)를 CONTENT 사각형에 늘이거나 줄여 맞춘다(x·y·w·h)."""
-    L, T, R, B = CONTENT
+    """덱마다 진입 화면의 '보이는 테두리'(VISIBLE)를 BOX 안에 가로세로 같은 배율로 맞춰 가운데 둔다(x·y·w·h)."""
+    L, T, R, B = BOX
     for d, (name, _) in enumerate(DECKS):
         st = _entry_state(host, entry_of(d, idmap))
         l, t, r, bm = VISIBLE[name]
-        sx, sy = (R - L) / (r - l), (B - T) / (bm - t)
+        k = min((R - L) / (r - l), (B - T) / (bm - t))
+        ox = L + ((R - L) - (r - l) * k) / 2
+        oy = T + ((B - T) - (bm - t) * k) / 2
         for el in st.iter():
             pr = el.find("properties")
             if pr is None:
@@ -156,21 +174,19 @@ def fit_decks(host, idmap):
                     continue
                 v = int(v)
                 if pid == "20":
-                    p.set("value", str(round(L + (v - l) * sx)))
+                    p.set("value", str(round(ox + (v - l) * k)))
                 elif pid == "21":
-                    p.set("value", str(round(T + (v - t) * sy)))
-                elif pid == "9":
-                    p.set("value", str(round(v * sx)))
-                elif pid == "10":
-                    p.set("value", str(round(v * sy)))
+                    p.set("value", str(round(oy + (v - t) * k)))
+                elif pid in ("9", "10"):
+                    p.set("value", str(round(v * k)))
 
 
 def add_strip(host, idmap, strip):
-    """각 덱 진입 화면 왼쪽에 탭 4개(STRIP_X, OUTER 세로 범위). 지금 덱 탭만 선택(on) 그림."""
-    T = OUTER[1]
+    """각 덱 진입 화면 왼쪽에 탭 4개(STRIP_X, BOX 위아래). 지금 덱 탭만 선택(on) 그림. 탭 그림은 칸과 같은 크기(늘이지 않음)."""
+    T = BOX[1]
     GAP, H, W = STRIP_GAP, STRIP_H, STRIP_W
     n = len(DECKS)
-    assert n * H + (n - 1) * GAP == OUTER[3] - OUTER[1], "탭 높이·간격이 세로 범위와 안 맞음"
+    extra = (BOX[3] - BOX[1]) - (n * H + (n - 1) * GAP)   # 0~3 px: 간격에 나눠 넣어 마지막 탭 아래 = 상자 아래
     models, actions = host.find("models"), host.find("actions")
     for i in range(n):
         ET.SubElement(models, "imageIdModel", id=str(strip["model_off"][i]), imageId=str(STRIP_ICON_IMG + i))
@@ -182,7 +198,8 @@ def add_strip(host, idmap, strip):
             bt_ = ET.SubElement(comps, "button", id=str(strip["button"][d][i]), action=str(strip["action"][i]),
                                 imageModel=str((strip["model_on"] if i == d else strip["model_off"])[i]))
             pr = ET.SubElement(bt_, "properties")
-            for pid, val in (("20", STRIP_X), ("21", T + i * (H + GAP)), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
+            y = T + i * (H + GAP) + (extra * i) // (n - 1)
+            for pid, val in (("20", STRIP_X), ("21", y), ("9", W), ("10", H), ("2", "true"), ("3", "true")):
                 ET.SubElement(pr, "property", id=str(pid), value=str(val))
 
 
@@ -355,17 +372,19 @@ def build_miniapps(ko, native_out, optimize=True):
     (app / "MINIApps.manifest").write_text(MANIFEST, encoding="utf-8")
     shutil.copyfile(Path(native_out) / "libMINIApps.so", app / "libMINIApps.so")
 
-    # 4) 병합된 4덱 폴더는 워커(-qnx)만 남김(병합 앱이 원래 경로에서 띄움). 엠비언트 폴더는 그대로.
+    # 4) 작업 프로그램(-qnx)은 MINIApps 폴더로 옮기고 덱 폴더는 지움(12/24: 설치 앱은 매니페스트 있는 폴더만 설치 —
+    #    덱 폴더에 남긴 작업 프로그램이 차에 안 깔려 값이 안 나옴). 네이티브 병합 빌드는 MINIApps/ 에서 띄움(deck_dir.h).
     for name, _ in DECKS:
         d = ko / name
         if not d.exists():
             continue
         for f in list(d.iterdir()):
-            if not f.name.endswith("-qnx"):
-                f.unlink()
-        if not any(d.iterdir()):
-            d.rmdir()
-    return app
+            if f.name.endswith("-qnx"):
+                dst = app / f.name
+                if not dst.exists():
+                    shutil.copyfile(f, dst)
+                    dst.chmod(0o755)
+        shutil.rmtree(d)
 
 
 def _collect_struct_ids(app):

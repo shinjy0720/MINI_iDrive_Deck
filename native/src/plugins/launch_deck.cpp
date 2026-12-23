@@ -2,6 +2,7 @@
 // which polls OBD PID 0x0D from the DME on its own UDP port.
 #include "plugin_factory.h"
 #include "deck_base.h"
+#include "deck_dir.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
 #include "drive_frame.h"
@@ -19,8 +20,8 @@ static const unsigned kLaunchSmallGoldBase = 57913u;
 
 namespace {
 const unsigned kLaunchPoll = 0x4C4E4348u;
-const char kLaunchWorker[] = "/var/opt/hmi/data/ID5/Plugins/LaunchDeck/shift-deck-qnx";
-const char kLaunchGateway[] = "/var/opt/hmi/data/ID5/Plugins/LaunchDeck/gateway-ip.txt";
+const char kLaunchWorker[] = DECK_DIR("LaunchDeck") "shift-deck-qnx";
+const char kLaunchGateway[] = DECK_DIR("LaunchDeck") "gateway-ip.txt";
 const char* const kLaunchRecords[LT_MODE_COUNT]={
     "/var/opt/hmi/data/ID5/LaunchDeck.records", "/var/opt/hmi/data/ID5/LaunchDeck.60-130",
     "/var/opt/hmi/data/ID5/LaunchDeck.0-100", "/var/opt/hmi/data/ID5/LaunchDeck.100-200"

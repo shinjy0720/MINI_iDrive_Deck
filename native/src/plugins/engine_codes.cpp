@@ -1,5 +1,6 @@
 #include "plugin_factory.h"
 #include "deck_base.h"
+#include "deck_dir.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
 #include "dme_descriptions.h"
@@ -12,7 +13,7 @@
 namespace {
 const unsigned kCodesPollKey = 0x4543504cu;
 const unsigned kCodePageSize = 4;
-const char kEngineWorker[] = "/var/opt/hmi/data/ID5/Plugins/EngineCodes/engine-codes-qnx";
+const char kEngineWorker[] = DECK_DIR("EngineCodes") "engine-codes-qnx";
 
 // 작업 프로그램이 쓰는 영어 줄 → 한글(모르는 줄은 그대로)
 void ko_line(const char* in, int length, char* out, size_t size) {
@@ -157,7 +158,7 @@ void EngineCodes::startCodes(bool clear) {
         ko::text(this,80u,ko::pick("Could not start diagnostics","진단을 시작하지 못했습니다"));
         return;
     }
-    const DiagnosticGateway gateway("/var/opt/hmi/data/ID5/Plugins/" "EngineCodes" "/gateway-ip.txt");
+    const DiagnosticGateway gateway(DECK_DIR("EngineCodes") "gateway-ip.txt");
     const char *args[]={worker_,"--host",gateway.host(),"--transport",gateway.transport(),clear ? "--clear" : "--codes",0};  // MINI: MOST
     if (fcntl(channel[0],F_SETFL,O_NONBLOCK)>=0 &&
         fcntl(channel[0],F_SETFD,FD_CLOEXEC)>=0 && fcntl(channel[1],F_SETFD,FD_CLOEXEC)>=0)
