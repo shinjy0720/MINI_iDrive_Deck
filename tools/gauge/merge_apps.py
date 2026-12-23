@@ -100,14 +100,41 @@ def _bbox(st):
     return (min(xs), min(ys), max(x2), max(y2)) if xs else (0, 0, 1280, 480)
 
 
+def _panel_rect(st):
+    """진입 화면의 배경 패널 = 가장 큰 image 요소 (x, y, w, h)."""
+    best = None
+    for el in st.iter("image"):
+        pr = el.find("properties")
+        if pr is None:
+            continue
+        d = {p.get("id"): p.get("value") for p in pr.findall("property")}
+        try:
+            x, y, w, h = int(d["20"]), int(d["21"]), int(d["9"]), int(d["10"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if best is None or w * h > best[2] * best[3]:
+            best = (x, y, w, h)
+    return best
+
+
+# 덱별 '보이는 테두리' bbox(원본 좌표, 배경 이미지 안쪽 실제 선 기준 — 렌더 측정값).
+VISIBLE = {"BoostDeck": (29, 17, 1190, 429), "ShiftDeck": (52, 10, 1155, 429),
+           "LaunchDeck": (52, 10, 1155, 429), "EngineCodes": (49, 16, 1140, 418)}
+# 실시간(기본) 배치: 배경 패널 (24,13,1172x420) → (122,33)-(1195,416)
+BASE_X0, BASE_Y0 = 24, 13
+BASE_SX, BASE_SY = (1195 - 122) / 1172.0, (416 - 33) / 420.0
+
+
 def fit_decks(host):
-    """모든 덱 진입 화면에 '동일한 균일 변환'을 적용(좌우·상하 통일). 전체 프레임 0..1280/0..480 → 타깃 사각형.
-    (덱별 bbox 피팅은 공유요소 제목이 어긋나므로 쓰지 않음 — 자연 내용 경계가 전 덱 거의 동일.)"""
-    L, T, R, B = 100, 21, 1272, 459          # 스트립(0~92) 오른쪽, 게이지 내용 라인
-    sx = (R - L) / 1280.0
-    sy = (B - T) / 480.0
+    """실시간 게이지 배치가 기본. 다른 덱은 '보이는 테두리'를 실시간의 보이는 테두리(상·하·좌·우)에 맞춘다.
+    반환: 실시간 보이는 테두리 (L,T,R,B) — 스트립이 이 상·하단을 따른다."""
+    bl, bt, br, bb = VISIBLE["BoostDeck"]
+    L = 122 + (bl - BASE_X0) * BASE_SX; R = 122 + (br - BASE_X0) * BASE_SX
+    T = 33 + (bt - BASE_Y0) * BASE_SY;  B = 33 + (bb - BASE_Y0) * BASE_SY
     for (name, base, entry) in DECKS:
         st = _entry_state(host, base + entry)
+        l, t, r, bm = VISIBLE[name]
+        sx, sy = (R - L) / (r - l), (B - T) / (bm - t)
         for el in st.iter():
             pr = el.find("properties")
             if pr is None:
@@ -118,14 +145,14 @@ def fit_decks(host):
                     continue
                 v = int(v)
                 if pid == "20":
-                    p.set("value", str(round(L + v * sx)))
+                    p.set("value", str(round(L + (v - l) * sx)))
                 elif pid == "21":
-                    p.set("value", str(round(T + v * sy)))
+                    p.set("value", str(round(T + (v - t) * sy)))
                 elif pid == "9":
                     p.set("value", str(round(v * sx)))
                 elif pid == "10":
                     p.set("value", str(round(v * sy)))
-    return (L, T, R, B)
+    return (round(L), round(T), round(R), round(B))
 
 
 def add_strip(host, band):

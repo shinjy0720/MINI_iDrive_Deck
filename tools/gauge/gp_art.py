@@ -469,7 +469,7 @@ def cover():
 def strip_images():
     """좌측 스트립 탭(GP 스타일). 덱마다 off/on 2벌 — off: 다크+좌측 레드바, on: GP 레드 채움(선택 강조). 글자 크기 통일(가장 긴 라벨 기준)."""
     import merge_apps as M
-    p = pal("black"); W, H = 92, 102
+    p = pal("black"); W, H = 92, 86
     labels = M.STRIP_LABELS
     probe, pd = canvas(W, H)
     sz = 21 * SS; longest = max(labels, key=len)
