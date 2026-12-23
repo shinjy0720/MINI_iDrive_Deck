@@ -101,17 +101,13 @@ def _bbox(st):
 
 
 def fit_decks(host):
-    """모든 덱 진입 화면 콘텐츠를 '실시간(Boost)' 사각 영역에 맞춘다(상·하·좌·우). 반환: (L,T,R,B)."""
-    boost_entry = DECKS[0][1] + DECKS[0][2]
-    bl, bt, br, bb = _bbox(_entry_state(host, boost_entry))        # 부스트 원본 콘텐츠 bbox
-    # 타깃 = 부스트를 스트립 오른쪽으로 축소 배치한 사각형(실시간 게이지 기준)
-    L = round(SCALE_X0 + bl * SCALE); T = round(SCALE_Y0 + bt * SCALE)
-    R = round(SCALE_X0 + br * SCALE); B = round(SCALE_Y0 + bb * SCALE)
+    """모든 덱 진입 화면에 '동일한 균일 변환'을 적용(좌우·상하 통일). 전체 프레임 0..1280/0..480 → 타깃 사각형.
+    (덱별 bbox 피팅은 공유요소 제목이 어긋나므로 쓰지 않음 — 자연 내용 경계가 전 덱 거의 동일.)"""
+    L, T, R, B = 100, 21, 1272, 459          # 스트립(0~92) 오른쪽, 게이지 내용 라인
+    sx = (R - L) / 1280.0
+    sy = (B - T) / 480.0
     for (name, base, entry) in DECKS:
         st = _entry_state(host, base + entry)
-        l, t, r, bm = _bbox(st)
-        sx = (R - L) / (r - l) if r != l else 1.0
-        sy = (B - T) / (bm - t) if bm != t else 1.0
         for el in st.iter():
             pr = el.find("properties")
             if pr is None:
@@ -122,9 +118,9 @@ def fit_decks(host):
                     continue
                 v = int(v)
                 if pid == "20":
-                    p.set("value", str(round(L + (v - l) * sx)))
+                    p.set("value", str(round(L + v * sx)))
                 elif pid == "21":
-                    p.set("value", str(round(T + (v - t) * sy)))
+                    p.set("value", str(round(T + v * sy)))
                 elif pid == "9":
                     p.set("value", str(round(v * sx)))
                 elif pid == "10":
