@@ -28,6 +28,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gp_xml  # noqa: E402
+import merge_apps  # noqa: E402
 sys.path.insert(0, str(HERE.parent / "ambient"))
 import ambient_app  # noqa: E402
 
@@ -220,6 +221,9 @@ def main():
         # MINI 엠비언트 조명(우리 플러그인, 원작에 없음) — 게이지와 같은 자리에 설치(12/20)
         ambient_app.build(ko, NATIVE_OUT / "libMINIAmbient.so")
         picked.append(ambient_app.APP)
+        # 5종을 하나로: MINI APPS(미니 앱스) 병합 앱 — 좌측 스트립으로 덱 전환. 개별 덱 폴더는 워커(-qnx)만 남김
+        merge_apps.build_miniapps(ko, NATIVE_OUT)
+        picked = ["MINIApps"]
         (ko / "_defaults").mkdir()
         for fname, data in mini_defaults().items():
             (ko / "_defaults" / fname).write_bytes(data)
