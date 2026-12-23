@@ -25,7 +25,10 @@ inline WideUpdate wide() {
 inline bool on() { return wide() != 0; }
 inline const char* pick(const char* en, const char* kr) { return on() ? kr : en; }
 // UTF-8 → 유니코드. UTF-8 이 아닌 바이트(원작의 \260 등)는 Latin-1 글자로 본다.
-inline void text(bmw::PluginApp* app, unsigned model, const char* s) {
+// 템플릿: 일반 빌드는 app = bmw::PluginApp 파생, 병합(MINI APPS) 빌드는 app = miniapps::SubApp 파생.
+// 둘 다 updateModel(평문)·updateModelWide(유니코드) 를 제공하고, SubApp 은 그 안에서 id 에 base 를 더해 호스트로 넘긴다.
+template <class A>
+inline void text(A* app, unsigned model, const char* s) {
     WideUpdate fn = wide();
     if (!fn) { app->updateModel(model, bmw::BasicString<char>(s)); return; }
     wchar_t out[256];
@@ -41,7 +44,7 @@ inline void text(bmw::PluginApp* app, unsigned model, const char* s) {
         out[n++] = static_cast<wchar_t>(c);
     }
     out[n] = 0;
-    fn(app, model, out);
+    app->updateModelWide(fn, model, out);
 }
 }
 #endif

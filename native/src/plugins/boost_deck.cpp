@@ -1,6 +1,7 @@
 // Native NBT EVO RA plugin. Models are touched only on the HMI dispatcher.
 // Network diagnostics run in the separate collector process, never in HmiMain3D.
 #include "plugin_factory.h"
+#include "deck_base.h"
 #include "deck_accent.h"
 #include "gauge_core.h"
 #include "dial_scales.h"
@@ -90,7 +91,7 @@ const char kAssignments[] = "/var/opt/hmi/data/ID5/BoostDeck.signals";
 
 }
 
-class BoostDeck : public bmw::PluginApp {
+class BoostDeck : public DECK_BASE {
     int fd_;
     unsigned poll_generation_;
     unsigned gaugeAccent_;
@@ -128,7 +129,7 @@ class BoostDeck : public bmw::PluginApp {
 public:
     BoostDeck(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned mn,
               bmw::RHMIInterfaceVersion rhmi, const bmw::Bundle& cfg, const bmw::Bundle& res)
-        : bmw::PluginApp(d,name,maj,mn,rhmi,cfg,res), fd_(-1), poll_generation_(0),
+        : DECK_BASE(d,name,maj,mn,rhmi,cfg,res), fd_(-1), poll_generation_(0),
           received_(0), refreshed_(0), collector_(-1), stopping_(false), gauges_visible_(false),
           tone_(-1), last_tone_(0), alert_mask_(0),
           retry_at_(0), diesel_(false), editing_(kBarCount) {
@@ -319,7 +320,7 @@ static uint64_t g_show_settings_at = 0;
 static uint64_t g_click_at = 0, g_last_click = 0;
 static bool g_was_hidden = false;
 
-static void settingsButtonVisible(bmw::PluginApp* app, bool on) {
+template <class A> static void settingsButtonVisible(A* app, bool on) {
     for (unsigned i = 0; i < sizeof kTouchButtons / sizeof kTouchButtons[0]; ++i) {
         bmw::Parcel value(on);
         app->setProperty(kTouchButtons[i], kPropVisible, value);
@@ -452,7 +453,7 @@ void BoostDeck::postPoll() {
 }
 
 bool BoostDeck::invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
-    if (key!=kPollKey) return bmw::PluginApp::invokeDataUpdate(key,data);
+    if (key!=kPollKey) return DECK_BASE::invokeDataUpdate(key,data);
     unsigned generation;
     if (!data.readUInt32(generation)) return false;
     if (fd_<0 || generation!=poll_generation_) return true;
@@ -656,6 +657,12 @@ void BoostDeck::refresh() {
 }
 
 extern "C" {
+#ifndef MINIAPPS
 PluginAppInfo pluginAppInfo = {1, "BoostDeck", "owner-development", 1,
                               create_app<BoostDeck>, destroy_app};
+#else
+// MINI APPS: 호스트가 이 덱을 만들어 품는다 (개별 pluginAppInfo 는 병합 빌드에서 제외).
+miniapps::SubApp* make_BoostDeck(bmw::IDispatcher& d, bmw::BasicString<char> n, bmw::RHMIInterfaceVersion v,
+                             const bmw::Bundle& c, const bmw::Bundle& r) { return new BoostDeck(d, n, 1u, 0u, v, c, r); }
+#endif
 }

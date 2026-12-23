@@ -7,6 +7,7 @@
 // 배치·번호: tools/ambient/ambient_layout.py, ambient_app.py 와 같음.
 #undef ID6_NATIVE_APP_ACCENT
 #include "plugin_factory.h"
+#include "deck_base.h"
 #include "gauge_preferences.h"
 #include "ko_text.h"
 #include <pthread.h>
@@ -111,7 +112,7 @@ unsigned level(unsigned v) { return (v + 42) / 85; }   // 4단계(0·85·170·25
 }
 
 
-class MINIAmbient : public bmw::PluginApp {
+class MINIAmbient : public DECK_BASE {
     unsigned char colour_[2][6][3];
     unsigned set_, slot_;
     char result_[96];  // 끝난 확인의 결과 한 줄, 한 번 보이고 비움
@@ -217,7 +218,7 @@ class MINIAmbient : public bmw::PluginApp {
 public:
     MINIAmbient(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned min,
                 bmw::RHMIInterfaceVersion v, const bmw::Bundle& cfg, const bmw::Bundle& res)
-        : PluginApp(d, name, maj, min, v, cfg, res), set_(0), slot_(0) { memcpy(colour_, kDefaults, sizeof colour_); result_[0] = 0; }
+        : DECK_BASE(d, name, maj, min, v, cfg, res), set_(0), slot_(0) { memcpy(colour_, kDefaults, sizeof colour_); result_[0] = 0; }
     virtual bool onFinalize() { return true; }   // 도는 확인은 스스로 끝남(읽기 두 번, 각 2초 한도)
     virtual bool onInit() {
         typedef bmw::Delegate<bool, const bmw::Parcel&> Action;
@@ -242,5 +243,11 @@ public:
 
 
 extern "C" {
+#ifndef MINIAPPS
 PluginAppInfo pluginAppInfo = {1, "MINIAmbient", "owner-development", 1, create_app<MINIAmbient>, destroy_app};
+#else
+// MINI APPS: 호스트가 이 덱을 만들어 품는다 (개별 pluginAppInfo 는 병합 빌드에서 제외).
+miniapps::SubApp* make_MINIAmbient(bmw::IDispatcher& d, bmw::BasicString<char> n, bmw::RHMIInterfaceVersion v,
+                             const bmw::Bundle& c, const bmw::Bundle& r) { return new MINIAmbient(d, n, 1u, 0u, v, c, r); }
+#endif
 }

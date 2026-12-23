@@ -210,6 +210,9 @@ public:
     // Return value, if any, unknown; unused.
     void triggerEvent(unsigned int event);                                // _ZN3bmw9PluginApp12triggerEventEj 0x5444
     void triggerEvent(unsigned int event, const Parcel& value);           // _ZN3bmw9PluginApp12triggerEventEjRKNS_6ParcelE 0x5464
+    // MINI 한글판: ko::text 가 쓰는 유니코드 입구. 인라인 어댑터일 뿐(멤버/가상 추가 없음 → ABI 불변):
+    // 프레임워크 updateModel(wchar_t*) 를 가리키는 fn 을 this 에 적용. SubApp 은 같은 이름으로 base 를 더해 호스트에 적용한다.
+    inline void updateModelWide(void (*fn)(PluginApp*, unsigned int, const wchar_t*), unsigned int model, const wchar_t* w) { fn(this, model, w); }
 
     // --- 34 primary virtuals in EXACT slot order (only params/const matter for the ABI) ---
     virtual ~PluginApp();                                                  // 0,1

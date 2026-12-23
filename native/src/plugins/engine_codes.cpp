@@ -1,4 +1,5 @@
 #include "plugin_factory.h"
+#include "deck_base.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
 #include "dme_descriptions.h"
@@ -59,7 +60,7 @@ void format_code_line(char* text, size_t size, const char* line, int length, cha
 typedef char codes_message_size[(sizeof(bmw::Message)==80 && __alignof__(bmw::Message)==8) ? 1 : -1];
 #endif
 
-class EngineCodes : public bmw::PluginApp {
+class EngineCodes : public DECK_BASE {
     const char* worker_;
     pid_t codes_pid_;
     int codes_fd_;
@@ -94,7 +95,7 @@ public:
                 unsigned major, unsigned minor, bmw::RHMIInterfaceVersion version,
                 const bmw::Bundle& config, const bmw::Bundle& resources,
                 const char* worker=kEngineWorker)
-        : PluginApp(dispatcher,name,major,minor,version,config,resources),
+        : DECK_BASE(dispatcher,name,major,minor,version,config,resources),
           worker_(worker), codes_pid_(-1), codes_fd_(-1), code_size_(0),
           code_page_(0), poll_generation_(0) {}
 
@@ -121,7 +122,7 @@ public:
     }
     virtual bool onFinalize() { stopWorker(); return true; }
     virtual bool invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
-        if (key!=kCodesPollKey) return PluginApp::invokeDataUpdate(key,data);
+        if (key!=kCodesPollKey) return DECK_BASE::invokeDataUpdate(key,data);
         unsigned generation;
         if (!data.readUInt32(generation)) return false;
         if (generation!=poll_generation_) return true;
@@ -225,6 +226,12 @@ void EngineCodes::renderCodes() {
 }
 
 extern "C" {
+#ifndef MINIAPPS
 PluginAppInfo pluginAppInfo = {1, "EngineCodes", "owner-development", 1,
                               create_app<EngineCodes>, destroy_app};
+#else
+// MINI APPS: 호스트가 이 덱을 만들어 품는다 (개별 pluginAppInfo 는 병합 빌드에서 제외).
+miniapps::SubApp* make_EngineCodes(bmw::IDispatcher& d, bmw::BasicString<char> n, bmw::RHMIInterfaceVersion v,
+                             const bmw::Bundle& c, const bmw::Bundle& r) { return new EngineCodes(d, n, 1u, 0u, v, c, r); }
+#endif
 }

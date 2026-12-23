@@ -1,6 +1,7 @@
 // LaunchDeck: standing-start and rolling acceleration timers. Read-only: it reuses ShiftDeck's speed worker,
 // which polls OBD PID 0x0D from the DME on its own UDP port.
 #include "plugin_factory.h"
+#include "deck_base.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
 #include "drive_frame.h"
@@ -36,7 +37,7 @@ unsigned glyphIndex(char c) {
 int mphFromKph(int kph) { return kph < 0 ? -1 : (kph * 621371 + 500000) / 1000000; }
 }
 
-class LaunchDeck : public bmw::PluginApp {
+class LaunchDeck : public DECK_BASE {
     int socket_;
     pid_t child_;
     unsigned generation_;
@@ -208,7 +209,7 @@ class LaunchDeck : public bmw::PluginApp {
 public:
     LaunchDeck(bmw::IDispatcher& d, bmw::BasicString<char> name, unsigned maj, unsigned min,
                bmw::RHMIInterfaceVersion version, const bmw::Bundle& cfg, const bmw::Bundle& res)
-        : PluginApp(d, name, maj, min, version, cfg, res), socket_(-1), child_(-1), generation_(0),
+        : DECK_BASE(d, name, maj, min, version, cfg, res), socket_(-1), child_(-1), generation_(0),
           visible_(false), retry_at_(0), opened_(0), new_best_(false), mode_(LT_0_60) {
         memset(&frame_, 0, sizeof frame_);
         lt_set_mode(&timer_,mode_);
@@ -259,7 +260,7 @@ public:
         return true;
     }
     virtual bool invokeDataUpdate(unsigned key, const bmw::Parcel& data) {
-        if (key != kLaunchPoll) return PluginApp::invokeDataUpdate(key, data);
+        if (key != kLaunchPoll) return DECK_BASE::invokeDataUpdate(key, data);
         unsigned generation;
         if (!data.readUInt32(generation)) return false;
         if (generation != generation_ || socket_ < 0) return true;
@@ -294,6 +295,12 @@ public:
 };
 
 extern "C" {
+#ifndef MINIAPPS
 PluginAppInfo pluginAppInfo = {1, "LaunchDeck", "owner-development", 1,
                                create_app<LaunchDeck>, destroy_app};
+#else
+// MINI APPS: 호스트가 이 덱을 만들어 품는다 (개별 pluginAppInfo 는 병합 빌드에서 제외).
+miniapps::SubApp* make_LaunchDeck(bmw::IDispatcher& d, bmw::BasicString<char> n, bmw::RHMIInterfaceVersion v,
+                             const bmw::Bundle& c, const bmw::Bundle& r) { return new LaunchDeck(d, n, 1u, 0u, v, c, r); }
+#endif
 }

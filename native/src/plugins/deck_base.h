@@ -27,7 +27,13 @@ public:
         : host_(0), base_(0) {}
     virtual ~SubApp() {}
 
-    void bind(bmw::PluginApp* host, unsigned base) { host_ = host; base_ = base; }
+    void attachHost(bmw::PluginApp* host, unsigned base) { host_ = host; base_ = base; }   // 소켓 ::bind 와 안 겹치게 bind 아님
+
+    // ko::text 의 유니코드(한글) 입구 — 프레임워크 updateModel(wchar_t*) 를 호스트에 base 더해 적용
+    void updateModelWide(void (*fn)(bmw::PluginApp*, unsigned, const wchar_t*), unsigned m, const wchar_t* w) { if (fn && host_) fn(host_, base_ + m, w); }
+    // 덱의 자기 스케줄 메시지(각 덱 고유 poll 키) — 그대로 호스트가 큐에 넣고, 돌아오면 invokeDataUpdate 로 덱에 라우팅
+    void post(const bmw::Message& m)               { if (host_) host_->post(m); }
+    void post(const bmw::Message& m, unsigned ms)  { if (host_) host_->post(m, ms); }
 
     // --- 덱이 호출하는 메서드: model/컴포넌트/액션/상태/이벤트 id 에 base 를 더해 호스트로 중계 ---
     void updateModel(unsigned m, const bmw::DataTableBase& t)     { if (host_) host_->updateModel(base_ + m, t); }
@@ -40,7 +46,8 @@ public:
     void triggerEvent(unsigned e)                                { if (host_) host_->triggerEvent(base_ + e); }
     void triggerEvent(unsigned e, const bmw::Parcel& v)          { if (host_) host_->triggerEvent(base_ + e, v); }
     void addHandler(unsigned a, const bmw::Delegate<bool, const bmw::Parcel&>& d)              { if (host_) host_->addHandler(base_ + a, d); }
-    void addHandler(unsigned s, unsigned a, const bmw::Delegate<bool, const bmw::Parcel&>& d)  { if (host_) host_->addHandler(base_ + s, base_ + a, d); }
+    // 2-인자는 (상태 id, 이벤트 id) — 상태만 base 를 더하고, 이벤트(11=가시성 등 프레임워크 고정)는 그대로 둔다.
+    void addHandler(unsigned state, unsigned event, const bmw::Delegate<bool, const bmw::Parcel&>& d)  { if (host_) host_->addHandler(base_ + state, event, d); }
 
     // --- 덱이 오버라이드하는 것(프레임워크가 호스트로 보내면 호스트가 id 범위로 골라 base 를 뺀 뒤 넘긴다) ---
     virtual bool onInit() { return true; }

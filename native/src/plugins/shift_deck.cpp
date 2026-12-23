@@ -1,4 +1,5 @@
 #include "plugin_factory.h"
+#include "deck_base.h"
 #include "diagnostic_worker.h"
 #include "diagnostic_gateway.h"
 #include "drive_frame.h"
@@ -19,7 +20,7 @@ const char kLegacyPreferences[]="/var/opt/hmi/data/ID5/ShiftDeck.prefs";
 const unsigned kEaseMs=50;
 }
 
-class ShiftDeck : public bmw::PluginApp {
+class ShiftDeck : public DECK_BASE {
     int socket_;
     pid_t child_;
     unsigned generation_;
@@ -157,7 +158,7 @@ class ShiftDeck : public bmw::PluginApp {
 public:
     ShiftDeck(bmw::IDispatcher& d,bmw::BasicString<char> name,unsigned maj,unsigned min,
               bmw::RHMIInterfaceVersion version,const bmw::Bundle& cfg,const bmw::Bundle& res)
-        : PluginApp(d,name,maj,min,version,cfg,res),socket_(-1),child_(-1),generation_(0),
+        : DECK_BASE(d,name,maj,min,version,cfg,res),socket_(-1),child_(-1),generation_(0),
           visible_(false),target_(kDefaultTarget),retry_at_(0),bar_(0),lights_(0),
           rpm_(-2),kph_(-2),shift_(false),metric_(false) {
         memset(&frame_,0,sizeof frame_);
@@ -223,7 +224,7 @@ public:
         return true;
     }
     virtual bool invokeDataUpdate(unsigned key,const bmw::Parcel& data) {
-        if (key!=kShiftPoll) return PluginApp::invokeDataUpdate(key,data);
+        if (key!=kShiftPoll) return DECK_BASE::invokeDataUpdate(key,data);
         unsigned generation;
         if (!data.readUInt32(generation)) return false;
         if (generation!=generation_ || socket_<0) return true;
@@ -258,6 +259,12 @@ public:
 };
 
 extern "C" {
+#ifndef MINIAPPS
 PluginAppInfo pluginAppInfo={1,"ShiftDeck","owner-development",1,
                             create_app<ShiftDeck>,destroy_app};
+#else
+// MINI APPS: 호스트가 이 덱을 만들어 품는다 (개별 pluginAppInfo 는 병합 빌드에서 제외).
+miniapps::SubApp* make_ShiftDeck(bmw::IDispatcher& d, bmw::BasicString<char> n, bmw::RHMIInterfaceVersion v,
+                             const bmw::Bundle& c, const bmw::Bundle& r) { return new ShiftDeck(d, n, 1u, 0u, v, c, r); }
+#endif
 }
