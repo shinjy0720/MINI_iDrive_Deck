@@ -55,6 +55,14 @@ def down(im):
     return im.resize((im.width // SS, im.height // SS), Image.LANCZOS)
 
 
+def clear_edges(im, n=2):
+    """가장자리 n px 투명 — 차가 그림을 늘려 그릴 때 반대쪽 끝 색이 번져 선이 생기는 것 막기."""
+    im = im.copy(); w, h = im.size; blank = Image.new("RGBA", (w, n), CLEAR)
+    im.paste(blank, (0, 0)); im.paste(blank, (0, h - n))
+    side = Image.new("RGBA", (n, h), CLEAR); im.paste(side, (0, 0)); im.paste(side, (w - n, 0))
+    return im
+
+
 def backdrop(theme, w, h):
     """앱 바탕: 투명(사용자 12/19 — iDrive 테마 바탕이 그대로 보이게). 칸·버튼만 그림."""
     return Image.new("RGBA", (w, h), CLEAR)
@@ -167,8 +175,8 @@ def boost_bar(step, steps, size, p, vertical=False):
             d.polygon([(x0 + (x1 - x0) * .5, max(sl * .5, top + sl * .5)), (x1, max(0, top)), (x1, H), (x0 + (x1 - x0) * .5, H)],
                       fill=(236, 52, 58, 255))
     else:
-        race_bar(d, 0, 0, min(w, 210) * SS, h * SS, f, p, edge=False)   # 화면 칸은 210 — 그 안에만 그림, 끝은 빨강→회색 그대로
-    return down(im)
+        race_bar(d, 1 * SS, 1 * SS, (min(w, 210) - 2) * SS, (h - 2) * SS, f, p, edge=False)   # 화면 칸은 210 — 그 안에만, 가장자리 1px 투명
+    return clear_edges(down(im), 1)
 
 
 def boost_dial(step, steps, p, empty=False):
@@ -426,8 +434,8 @@ def launch_images(theme):
         out[L_STATUS + k] = png(down(im))
     for step in range(L_BAR_STEPS + 1):
         im, d = canvas(1008, 22)
-        race_bar(d, 0, 0, 1008 * SS, 22 * SS, step / L_BAR_STEPS, p, slant=14 * SS, edge=False)
-        out[L_BAR + step] = png(down(im), 16)
+        race_bar(d, 1 * SS, 1 * SS, 1006 * SS, 20 * SS, step / L_BAR_STEPS, p, slant=13 * SS, edge=False)   # 가장자리 1px 투명 — 차가 늘려 그릴 때 반대쪽 끝 색이 번지지 않게
+        out[L_BAR + step] = png(clear_edges(down(im), 1), 16)
     out[L_CLEAR] = png(Image.new("RGBA", (1, 1), CLEAR))
     return out
 
