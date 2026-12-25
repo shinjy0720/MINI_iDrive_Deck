@@ -70,6 +70,7 @@ const unsigned kUnitSmall = 61060u, kUnitBig = 61080u;
 const unsigned kBarRightFirst = 61100u;   // 오른쪽 칸 막대(오른쪽→왼쪽), 33단계
 const unsigned kNameRightFirst = 61140u;  // 오른쪽 칸 이름(오른쪽 맞춤) + 신호
 const unsigned kStatusOk = 61190u;        // 경고 없을 때 상태 줄 표시(초록 점)
+const unsigned kStatusOff = 61191u;       // 경고 3개 모두 꺼짐(회색 점)
 const unsigned kCellModel = 1400u;        // 칸 i: 1400+i*10+k(글자칸 0~4), +5 단위. 가운데: 1480~1484(5칸) 1485~1488(4칸) 1489 단위
 const unsigned kRowCells = 5;
 const char* const kUnitNames[] = {"", "bar", "psi", "kPa", "deg", "\260C", "\260F", "%", "V", "rpm", "km/h", "mph", "g/s", "L/h"};
@@ -463,7 +464,11 @@ void BoostDeck::updateAlerts(uint64_t now, uint64_t elapsed) {
             mask|=1u<<i;
         chime=chime || entered;
     }
-    if (mask!=alert_mask_) {
+    // GP2(사용자 12/26): 경고 3개가 모두 꺼져 있으면 '정상' 대신 '경고 꺼짐'(아무것도 판단하지 않으니까)
+    const bool all_off=!preferences_.choice[BOOST_COOLANT_ALERT] && !preferences_.choice[BOOST_OIL_TEMP_ALERT] &&
+                       !preferences_.choice[BOOST_OIL_PRESSURE_ALERT];
+    const unsigned state=mask | (all_off ? 0x10u : 0u);
+    if (state!=alert_mask_) {
         static const char* const en[]={"Coolant hot", "Oil temp high", "Oil pressure low"};
         static const char* const kr[]={"냉각수 온도 높음", "엔진 오일 온도 높음", "유압 낮음"};
         const char* const* text=ko::on() ? kr : en;
@@ -474,10 +479,10 @@ void BoostDeck::updateAlerts(uint64_t now, uint64_t elapsed) {
             if (*banner) strcat(banner," | ");
             strcat(banner,text[priority[i]]);
         }
-        if (!*banner) strcpy(banner,ko::on() ? "정상 — 모든 값이 범위 안" : "OK — all values in range");
+        if (!*banner) strcpy(banner,all_off ? (ko::on() ? "경고 꺼짐" : "Alerts off") : (ko::on() ? "정상" : "OK"));
         ko::text(this,119u,banner);
-        updateModel(68u,bmw::ImageID(mask ? 56999u : kStatusOk));
-        alert_mask_=mask;
+        updateModel(68u,bmw::ImageID(mask ? 56999u : all_off ? kStatusOff : kStatusOk));
+        alert_mask_=state;
     }
     if (chime && !preferences_.choice[BOOST_CHIME] && tone_<0 &&
         (!last_tone_ || now-last_tone_>=12000)) {
