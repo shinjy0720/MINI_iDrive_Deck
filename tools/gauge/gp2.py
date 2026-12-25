@@ -35,7 +35,7 @@ CLEAR = (0, 0, 0, 0)
 G2_GLYPH_SMALL, G2_GLYPH_BIG = 61000, 61030
 G2_UNIT_SMALL, G2_UNIT_BIG = 61060, 61080
 G2_BAR_RIGHT, G2_NAME_RIGHT, G2_STATUS_OK = 61100, 61140, 61190
-UNITS = ["", "bar", "psi", "kPa", "°", "°C", "°F", "%", "V", "rpm", "km/h", "mph", "g/s", "L/h"]
+UNITS = ["", "bar", "psi", "kPa", "deg", "°C", "°F", "%", "V", "rpm", "km/h", "mph", "g/s", "L/h"]
 CELL_MODEL = 1400
 SMALL = dict(p=23, w=27, h=36, size=30)          # 칸 숫자: 칸 간격 22, 그림 폭 26(점이 다음 칸 앞 여백에 걸침)
 BIG = dict(p=70, w=84, h=96, size=92)           # 가운데 큰 숫자(점은 다음 칸 앞 여백에 걸침)
