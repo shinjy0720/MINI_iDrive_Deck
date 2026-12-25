@@ -40,7 +40,7 @@ def main():
         b = io.BytesIO(); im.save(b, format="PNG", optimize=True)
         imgs[k] = base64.b64encode(b.getvalue()).decode()
     const = dict(
-        SH=dict(SWEEP=A.SH_SWEEP, ALERT=A.SH_ALERT, STEPS=A.SH_SWEEP_STEPS, DIGIT=A.SH_DIGIT, WARN=A.SH_DIGIT_WARN,
+        SH=dict(LIGHT=A.SH_LIGHT, SWEEP=A.SH_SWEEP, ALERT=A.SH_ALERT, STEPS=A.SH_SWEEP_STEPS, DIGIT=A.SH_DIGIT, WARN=A.SH_DIGIT_WARN,
                 TARGET=A.SH_TARGET, MARK=A.SH_MARK, ON=A.SH_ON, OFF=A.SH_OFF, KMH=A.SH_SPEED_KMH, TARGETS=list(A.SH_TARGETS), GEAR=gp2.S2_GEAR),
         L=dict(BG=A.L_BG, STATUS=A.L_STATUS, BAR=A.L_BAR, BAR_STEPS=A.L_BAR_STEPS, BIG=gp2.L2_BIG, GOLD=gp2.L2_GOLD,
                SMALL=gp2.L2_SMALL, GOLD_SMALL=gp2.L2_GOLD_SMALL, SPEED=gp2.L2_SPEED),
@@ -130,6 +130,7 @@ function shift(){const S=D.C.SH,tg=S.TARGETS[st.target],sh=st.rpm>=tg;
  const disp=Math.round(st.rpm/10)*10;let t=String(disp),off=Math.floor((4-t.length)/2);
  for(let i=0;i<4;i++){const ch=t[i-off];set(1,60+i,(sh?S.WARN:S.DIGIT)+(ch===undefined?11:+ch))}
  t=String(st.spd);off=Math.floor((3-t.length)/2);for(let i=0;i<3;i++){const ch=t[i-off];set(1,70+i,S.DIGIT+(ch===undefined?11:+ch))}
+ const ap=st.rpm-(tg-2000);set(1,55,S.LIGHT+(sh?13:ap>0?Math.floor(ap*12/2000):0));
  set(1,56,S.TARGET+st.target);set(1,68,S.MARK+st.target);set(1,57,sh?S.ON:S.OFF);set(1,64,S.KMH);
  let gi=0;const gs=st.gear;
  if(gs==='0')gi=0;else if(gs==='1'||gs==='2'||gs==='3')gi=+gs;else{

@@ -7,12 +7,13 @@ gp_art.py / gp_xml.py 가 원작 구조를 MINI 용으로 바꾼 뒤, 여기서 
 좌표는 MINI APPS 화면 좌표 그대로(제목줄 아래 기준, 게이지 상자 = merge_apps.BOX 168..1156 × 45..395) → 합칠 때 늘이지 않음(배율 1).
 숫자 그림 번호(G2_*)는 네이티브 boost_deck.cpp(kGlyphSmall 등)와 같아야 함.
 """
+import math
 import xml.etree.ElementTree as ET
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
 except ImportError:            # pragma: no cover — CI 의 build.py 는 배치 상수만 씀
-    Image = ImageDraw = ImageFont = None
+    Image = ImageDraw = ImageFont = ImageFilter = None
 
 BOX = (168, 45, 1156, 395)           # 게이지 상자(합본 화면 좌표)
 FONTS = "/tmp/ci/wv/fonts"
@@ -436,6 +437,73 @@ def shift_shift_img(on):
     return _down(im)
 
 
+S_GLOW_PAD = 12          # 시프트 라이트(팔각 둘레 빛) 칸: 팔각보다 사방 12 px 크게
+
+
+def _outline(w, h, c, grow):
+    """팔각 테두리를 바깥으로 grow 만큼 키운 점들(아래 가운데에서 시작해 시계 반대 = 왼쪽 위로)."""
+    pts = [(px, py) for px, py in octagon(w, h, c)]
+    cx, cy = w / 2, h / 2
+    out = []
+    for px, py in pts:
+        dx, dy = px - cx, py - cy
+        n = math.hypot(dx, dy) or 1
+        out.append((px + dx / n * grow, py + dy / n * grow))
+    return out
+
+
+def _walk(poly, t0, t1, steps=24):
+    """닫힌 다각형 둘레의 비율 t0~t1 구간 점들."""
+    segs = list(zip(poly, poly[1:] + poly[:1]))
+    lens = [math.dist(a, b) for a, b in segs]
+    total = sum(lens)
+    def at(t):
+        d = (t % 1.0) * total
+        for (a, b), L in zip(segs, lens):
+            if d <= L:
+                f = d / L if L else 0
+                return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+            d -= L
+        return poly[0]
+    return [at(t0 + (t1 - t0) * k / steps) for k in range(steps + 1)]
+
+
+def shift_light(step):
+    """변속 타이밍 빛(사용자 12/26): 알림 2,000 RPM 전부터 팔각 둘레가 아래에서 위로 양쪽 12칸씩 차오름 —
+    흰 6 → 주황 3 → 빨강 3, 13 = 둘레 전체 빨강으로 빛남(변속!). 프로그램 lights 0~13(모델 55)."""
+    x, y, w, h, c = S_OCT
+    P = S_GLOW_PAD
+    W, H = w + 2 * P, h + 2 * P
+    big = Image.new("RGBA", (W * SS, H * SS), CLEAR)
+    d = ImageDraw.Draw(big)
+    poly = [((px + P) * SS, (py + P) * SS) for px, py in _outline(w, h, c, 6)]
+    # 시작점: 아래 변 가운데. 다각형 점 순서는 위 왼쪽부터 시계방향 → 아래 가운데 = 둘레의 어느 비율인지 찾기
+    segs = list(zip(poly, poly[1:] + poly[:1])); lens = [math.dist(a, b) for a, b in segs]; total = sum(lens)
+    acc = 0; t_bottom = 0
+    for (a, b), L in zip(segs, lens):
+        if abs(a[1] - b[1]) < 1 and a[1] > H * SS / 2:      # 아래 변
+            t_bottom = (acc + L / 2) / total
+        acc += L
+    n = 12
+    def col(i):
+        return (255, 255, 255, 255) if i < 6 else (255, 176, 40, 255) if i < 9 else (255, 40, 52, 255)
+    lw = 7 * SS
+    if step >= 13:
+        d.line(poly + [poly[0]], fill=(255, 40, 52, 255), width=lw, joint="curve")
+    else:
+        gap = 0.006
+        for i in range(n):
+            lit = i < step
+            for sgn in (1, -1):        # 오른쪽(+)·왼쪽(-) 둘레, 아래 가운데에서 위 가운데까지 반 바퀴
+                t0 = t_bottom + sgn * (0.5 * i / n + gap)
+                t1 = t_bottom + sgn * (0.5 * (i + 1) / n - gap)
+                pts = _walk(poly, min(t0, t1), max(t0, t1), 8)
+                d.line(pts, fill=col(i) if lit else (60, 64, 72, 150), width=lw if lit else 3 * SS, joint="curve")
+    glow = big.filter(ImageFilter.GaussianBlur(5 * SS))
+    out = Image.alpha_composite(glow, big)
+    return out.resize((W, H), Image.LANCZOS)
+
+
 def shift_target_img(rpm):
     im, d = _canvas(360, 30)
     d.text((180 * SS, 15 * SS), f"변속 알림 {rpm:,}", font=_font(KB, 20), fill=INK, anchor="mm")
@@ -474,6 +542,8 @@ def shift_art(A, png):
             out[base + i] = png(shift_digit(ch, color), 16)
     for k in range(34):
         out[S2_GEAR + k] = png(gear_img(k), 16)
+    for k in range(14):
+        out[A.SH_LIGHT + k] = png(shift_light(k))
     out[A.SH_OFF] = png(shift_shift_img(False))
     out[A.SH_ON] = png(shift_shift_img(True))
     for i, rpm in enumerate(A.SH_TARGETS):
@@ -481,14 +551,12 @@ def shift_art(A, png):
         out[A.SH_MARK + i] = png(shift_presets(A.SH_TARGETS, i), 32)
     out[A.SH_SPEED_MPH] = png(shift_legend("mph"), 8)
     out[A.SH_SPEED_KMH] = png(shift_legend("km/h"), 8)
-    for k in range(14):
-        out.pop(A.SH_LIGHT + k, None)
     out.pop(A.SH_RPM_LEGEND, None)
     return out
 
 
 def shift_layout(comps):
-    _drop(comps, [201, 211])                         # 시프트 라이트·'RPM' 글자 그림(시안에 없음)
+    _drop(comps, [211])                              # 'RPM' 글자 그림(시안에 없음)
     _props(_find(comps, 199), x=BOX[0], y=BOX[1], w=BOX[2] - BOX[0], h=BOX[3] - BOX[1])
     _props(_find(comps, 200), x=S_BAR[0], y=S_BAR[1], w=S_BAR[2], h=S_BAR[3])
     _props(_find(comps, 212), x=S_TICK[0], y=S_TICK[1], w=S_TICK[2], h=S_TICK[3])
@@ -506,6 +574,10 @@ def shift_layout(comps):
     _props(g, x=x, y=y, w=w, h=h)
     pr = g.find("properties"); ET.SubElement(pr, "property", id="2", value="false"); ET.SubElement(pr, "property", id="3", value="true")
     kids = list(comps); comps.insert(kids.index(_find(comps, 203)), g)
+    # 변속 타이밍 빛(모델 55, 시프트 라이트 14장) — 팔각 둘레, 기어 뒤에
+    P = S_GLOW_PAD
+    _props(_find(comps, 201), x=x - P, y=y - P, w=w + 2 * P, h=h + 2 * P)
+    lt = _find(comps, 201); comps.remove(lt); kids = list(comps); comps.insert(kids.index(g), lt)
     _props(_find(comps, 214), x=S_PRESET[0], y=S_PRESET[1], w=S_PRESET[2], h=S_PRESET[3])
     for k, (bx0, bx1) in enumerate(s_preset_boxes()):
         _props(_find(comps, 230 + k), x=bx0, y=S_PRESET[1], w=bx1 - bx0, h=S_PRESET[3])

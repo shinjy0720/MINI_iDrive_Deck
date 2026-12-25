@@ -171,6 +171,8 @@ def shift_vals(A, rpm=5230, kph=105, target=3):
     v[68] = A.SH_MARK + target
     v[57] = A.SH_ON if shift else A.SH_OFF
     v[76] = 61500 + 4 + 3   # 4단
+    ap = rpm - (A.SH_TARGETS[target] - 2000)
+    v[55] = A.SH_LIGHT + (13 if shift else (ap * 12 // 2000 if ap > 0 else 0))
     v[64] = A.SH_SPEED_KMH
     return v
 
