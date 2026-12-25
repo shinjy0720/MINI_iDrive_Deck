@@ -112,7 +112,7 @@ class ShiftDeck : public DECK_BASE {
             if (metric_) speed=kph;
             snprintf(text,sizeof text,"%d",speed);
         }
-            digits(70u,3u,text,kDigitBase,false,kph_digits_);
+            digits(70u,3u,text,kDigitBase,true,kph_digits_);   // GP2: 속도도 가운데 맞춤
             kph_=kph;
         }
         if (shift!=shift_) {

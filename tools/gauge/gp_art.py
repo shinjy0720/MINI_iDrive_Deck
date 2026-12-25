@@ -11,7 +11,7 @@ make_boostdeck_extended.py, shift_art.py, launch_art.py)에 맞춰 우리 그림
   python3 tools/gauge/gp_art.py
 필요: Pillow, Noto Sans CJK(한글), Pretendard ExtraBold(숫자, OFL) — 경로는 아래 FONT_* 환경변수로 바꿀 수 있음.
 """
-import io, math, os, re
+import io, math, os, re, sys
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 try:                                       # build.py(CI)는 번호·배치 상수만 쓰므로 Pillow 없이도 읽히게
@@ -251,6 +251,10 @@ def boost_images(theme):
     chamfer(d, (0, 0, 1172 * SS - 1, 43 * SS - 1), 10 * SS, fill=(150, 20, 26, 255), outline=RED, width=2 * SS)
     out[56999] = png(down(warn))
     out[57000] = png(Image.new("RGBA", (1, 1), CLEAR))
+    import gp2   # GP2 그림(사용자 12/26 시안)으로 덮어씀
+    out.update(gp2.boost_art(KO_NAMES, png))
+    for k in gp2.DROP_IMAGES:
+        out.pop(k, None)
     return out
 
 
@@ -363,6 +367,10 @@ def shift_images(theme):
     out[SH_SCALE] = png(down(im))
     out[SH_LOWER] = png(Image.new("RGBA", (1, 1), CLEAR))
     out[SH_BG] = png(shift_background(theme))
+    import gp2   # GP2 그림(사용자 12/26 시안)으로 덮어씀
+    out.update(gp2.shift_art(sys.modules[__name__], png))
+    for k in list(out):
+        if gp2.SHIFT_DROP(k): out.pop(k)
     return out
 
 
@@ -444,6 +452,10 @@ def launch_images(theme):
         race_bar(d, 1 * SS, 1 * SS, 1006 * SS, 20 * SS, step / L_BAR_STEPS, p, slant=13 * SS, edge=False)   # 가장자리 1px 투명(차가 늘려 그릴 때 반대쪽 끝 색 번짐 방지)
         out[L_BAR + step] = png(clear_edges(down(im), 1), 16)
     out[L_CLEAR] = png(Image.new("RGBA", (1, 1), CLEAR))
+    import gp2   # GP2 그림(사용자 12/26 시안)으로 덮어씀(None = 뺌)
+    for k, v in gp2.launch_art(sys.modules[__name__], png).items():
+        if v is None: out.pop(k, None)
+        else: out[k] = v
     return out
 
 
@@ -467,7 +479,10 @@ def codes_background(theme):
 
 
 def codes_images(theme):
-    return {E_BG: png(codes_background(theme)), 56701: png(Image.new("RGBA", (1, 1), CLEAR))}
+    import gp2   # GP2 그림(사용자 12/26 시안)
+    out = {E_BG: png(codes_background(theme)), 56701: png(Image.new("RGBA", (1, 1), CLEAR))}
+    out.update(gp2.codes_art(sys.modules[__name__], png))
+    return out
 
 
 APPS = {"BoostDeck": boost_images, "ShiftDeck": shift_images, "LaunchDeck": launch_images, "EngineCodes": codes_images}
@@ -502,9 +517,10 @@ def strip_images():
         d.text(((W / 2) * SS, (H / 2) * SS), label, font=fnt, fill=(WHITE if on else p["ink"]), anchor="mm")
         return png(down(im))
     out = {}
+    import gp2   # GP2(사용자 12/26 시안): 어두운 칸 + 아이콘 + 이름, 선택 = 빨강
     for i, label in enumerate(labels):
-        out[M.STRIP_ICON_IMG + i] = tab(label, False)
-        out[M.STRIP_ICON_IMG_ON + i] = tab(label, True)
+        out[M.STRIP_ICON_IMG + i] = png(gp2.tab_image(label, i, False, W, H))
+        out[M.STRIP_ICON_IMG_ON + i] = png(gp2.tab_image(label, i, True, W, H))
     return out
 
 

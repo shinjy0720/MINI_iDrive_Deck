@@ -175,6 +175,7 @@ void EngineCodes::startCodes(bool clear) {
     code_result_[0]=0;
     clearRows();
     ko::text(this,80u,clear ? ko::pick("Clearing engine codes...","지우는 중…") : ko::pick("Reading codes...","코드 읽는 중…"));
+    updateModel(98u,bmw::ImageID(61411u));   // GP2(12/26): 고장 개수 그림 — 읽는 동안 '-'
     postPoll();
 }
 
@@ -201,6 +202,8 @@ void EngineCodes::renderCodes() {
     unsigned lines=0;
     for (const char *line=first;line && line[1];line=strchr(line+1,'\n')) ++lines;
     unsigned pages=lines ? (lines+kCodePageSize-1)/kCodePageSize : 1;
+    // GP2(12/26): 왼쪽 팔각 칸의 고장 개수(그림 61400+개수, 10 = '9+'). 줄 = 코드 하나
+    updateModel(98u,bmw::ImageID(61400u+(lines>9 ? 10u : lines)));
     code_page_%=pages;
     char text[160];
     int header=first ? static_cast<int>(first-code_result_) : static_cast<int>(code_size_);

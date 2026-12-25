@@ -12,7 +12,8 @@
 #include "launch_timer.h"
 // MINI 한글판: 최고 기록 표시(작은 금색 숫자 모델 110~114, 이미지 57913~) + 기록 초기화(동작 45)
 static const unsigned kModelBest = 110u;
-static const unsigned kLaunchSmallGoldBase = 57913u;
+static const unsigned kLaunchSmallGoldBase = 61290u;   // GP2(12/26): 글자 그림은 61200~ (tools/gauge/gp2.py L2_*)
+static const unsigned kLaunchSpeedBase = 61320u;       // 지금 속도: 큰 숫자(팔각 칸 안, 가운데 맞춤)
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <sys/socket.h>
@@ -80,19 +81,29 @@ class LaunchDeck : public DECK_BASE {
         shown_big_[0] = shown_speed_[0] = shown_previous_[0] = shown_last_[0] = shown_third_[0] = shown_best_[0] = '\x7f';
     }
 
-    static unsigned glyphImage(const char* text, unsigned width, unsigned base, unsigned i) {
-        unsigned length = static_cast<unsigned>(strlen(text));
-        unsigned pad = length < width ? width - length : 0;
-        return base + (i < pad ? kBlank : glyphIndex(text[i - pad]));
+    // GP2: 점은 앞 숫자에 붙인 그림(12+숫자)으로 — "6.21" = [6.][2][1]. 그림 순서: 0~9, 10 '.', 11 빈칸, 12~21 '숫자.'
+    static unsigned codes(const char* text, unsigned char* out, unsigned max) {
+        unsigned n = 0;
+        for (const char* c = text; *c && n < max; ++c) {
+            if (*c >= '0' && *c <= '9' && c[1] == '.') { out[n++] = static_cast<unsigned char>(12 + (*c - '0')); ++c; }
+            else out[n++] = static_cast<unsigned char>(glyphIndex(*c));
+        }
+        return n;
+    }
+    static unsigned glyphImage(const char* text, unsigned width, unsigned base, unsigned i, bool center = false) {
+        unsigned char g[8];
+        const unsigned length = codes(text, g, width);
+        const unsigned pad = length < width ? (center ? (width - length) / 2 : width - length) : 0;
+        return base + (i < pad || i - pad >= length ? kBlank : g[i - pad]);
     }
     // Right-aligned glyph row. Only the glyphs that differ from the last text are sent, all of them after
     // forgetShown() or when the colour changes.
-    void glyphs(unsigned model, unsigned width, unsigned base, const char* text, char* shown, bool force) {
+    void glyphs(unsigned model, unsigned width, unsigned base, const char* text, char* shown, bool force, bool center = false) {
         if (!force && !strcmp(text, shown)) return;
         const bool known = shown[0] != '\x7f';
         for (unsigned i = 0; i < width; ++i) {
-            const unsigned image = glyphImage(text, width, base, i);
-            if (force || !known || image != glyphImage(shown, width, base, i))
+            const unsigned image = glyphImage(text, width, base, i, center);
+            if (force || !known || image != glyphImage(shown, width, base, i, center))
                 updateModel(model + i, bmw::ImageID(image));
         }
         snprintf(shown, 8, "%s", text);
@@ -146,7 +157,7 @@ class LaunchDeck : public DECK_BASE {
 
         if (speed < 0) strcpy(text, "");
         else snprintf(text, sizeof text, "%d", speed);
-        glyphs(kModelSpeed, kLaunchSpeedChars, kLaunchSmallBase, text, shown_speed_, false);
+        glyphs(kModelSpeed, kLaunchSpeedChars, kLaunchSpeedBase, text, shown_speed_, false, true);   // GP2: 큰 숫자, 가운데
         timeText(records_.last_ms, text);
         glyphs(kModelLast, kLaunchTimeChars, kLaunchSmallBase, text, shown_last_, false);
         timeText(records_.previous_ms, text);
