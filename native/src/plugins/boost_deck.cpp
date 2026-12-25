@@ -479,7 +479,7 @@ void BoostDeck::updateAlerts(uint64_t now, uint64_t elapsed) {
             if (*banner) strcat(banner," | ");
             strcat(banner,text[priority[i]]);
         }
-        if (!*banner) strcpy(banner,all_off ? (ko::on() ? "경고 꺼짐" : "Alerts off") : (ko::on() ? "정상" : "OK"));
+        if (!*banner) strcpy(banner,all_off ? (ko::on() ? "경고 꺼짐" : "Alerts off") : (ko::on() ? "정상 — 모든 값이 범위 안" : "OK — all values in range"));
         ko::text(this,119u,banner);
         updateModel(68u,bmw::ImageID(mask ? 56999u : all_off ? kStatusOff : kStatusOk));
         alert_mask_=state;

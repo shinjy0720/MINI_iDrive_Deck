@@ -286,8 +286,9 @@ def boost_layout(app, main, settings_action):
     model(CELL_MODEL + 89)
     _img(comps, nid, CELL_MODEL + 89, hx, hy + 170, hw, 26); nid += 1
     # 상태 줄(가운데 칸 아래): 표시 그림(208, 모델 68) + 글자(218, 모델 119)
-    _props(_find(comps, 208), x=hx + 96, y=hy + 315, w=16, h=16)
-    _props(_find(comps, 218), x=hx + 118, y=hy + 306, w=hw - 118, h=34)
+    # 글자가 길어(정상 — 모든 값이 범위 안) 왼쪽·오른쪽 칸 사이 전체(460~870)를 씀
+    _props(_find(comps, 208), x=468, y=hy + 315, w=16, h=16)
+    _props(_find(comps, 218), x=490, y=hy + 306, w=376, h=34)
     # 옵션 메뉴: 게이지 구성 · 설정 (화면 버튼 대신 — 사용자 12/26)
     opts = main.find("optionComponents")
     if opts is None:
