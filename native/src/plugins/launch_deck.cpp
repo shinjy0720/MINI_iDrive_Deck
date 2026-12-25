@@ -90,15 +90,17 @@ class LaunchDeck : public DECK_BASE {
         }
         return n;
     }
-    static unsigned glyphImage(const char* text, unsigned width, unsigned base, unsigned i, bool center = false) {
+    // align: 0 오른쪽, 1 가운데, 2 왼쪽(사용자 12/26), 3 왼쪽 + 뒤에 '초'(그림 22)
+    static unsigned glyphImage(const char* text, unsigned width, unsigned base, unsigned i, int align = 0) {
         unsigned char g[8];
-        const unsigned length = codes(text, g, width);
-        const unsigned pad = length < width ? (center ? (width - length) / 2 : width - length) : 0;
+        unsigned length = codes(text, g, width);
+        if (align == 3 && length && length < width) g[length++] = 22;
+        const unsigned pad = length < width ? (align == 1 ? (width - length) / 2 : align >= 2 ? 0 : width - length) : 0;
         return base + (i < pad || i - pad >= length ? kBlank : g[i - pad]);
     }
     // Right-aligned glyph row. Only the glyphs that differ from the last text are sent, all of them after
     // forgetShown() or when the colour changes.
-    void glyphs(unsigned model, unsigned width, unsigned base, const char* text, char* shown, bool force, bool center = false) {
+    void glyphs(unsigned model, unsigned width, unsigned base, const char* text, char* shown, bool force, int center = 0) {
         if (!force && !strcmp(text, shown)) return;
         const bool known = shown[0] != '\x7f';
         for (unsigned i = 0; i < width; ++i) {
@@ -152,20 +154,20 @@ class LaunchDeck : public DECK_BASE {
         bool gold = timer_.state == LT_DONE && new_best_;
         lt_format_seconds(lt_elapsed(&timer_, now), text, sizeof text);
         glyphs(kModelBig, kLaunchBigChars, gold ? kLaunchBigGoldBase : kLaunchBigBase, text, shown_big_,
-               gold != shown_gold_);
+               gold != shown_gold_, 3);   // GP2: 왼쪽부터 + '초'
         shown_gold_ = gold;
 
         if (speed < 0) strcpy(text, "");
         else snprintf(text, sizeof text, "%d", speed);
-        glyphs(kModelSpeed, kLaunchSpeedChars, kLaunchSpeedBase, text, shown_speed_, false, true);   // GP2: 큰 숫자, 가운데
+        glyphs(kModelSpeed, kLaunchSpeedChars, kLaunchSpeedBase, text, shown_speed_, false, 1);   // GP2: 큰 숫자, 가운데
         timeText(records_.last_ms, text);
-        glyphs(kModelLast, kLaunchTimeChars, kLaunchSmallBase, text, shown_last_, false);
+        glyphs(kModelLast, kLaunchTimeChars, kLaunchSmallBase, text, shown_last_, false, 2);
         timeText(records_.previous_ms, text);
-        glyphs(kModelPrevious, kLaunchTimeChars, kLaunchSmallBase, text, shown_previous_, false);
+        glyphs(kModelPrevious, kLaunchTimeChars, kLaunchSmallBase, text, shown_previous_, false, 2);
         timeText(records_.third_ms, text);
-        glyphs(kModelThird, kLaunchTimeChars, kLaunchSmallBase, text, shown_third_, false);
+        glyphs(kModelThird, kLaunchTimeChars, kLaunchSmallBase, text, shown_third_, false, 2);
         timeText(records_.best_ms, text);
-        glyphs(kModelBest, kLaunchTimeChars, kLaunchSmallGoldBase, text, shown_best_, false);
+        glyphs(kModelBest, kLaunchTimeChars, kLaunchSmallGoldBase, text, shown_best_, false, 2);
     }
 
     void feed(uint64_t now) {

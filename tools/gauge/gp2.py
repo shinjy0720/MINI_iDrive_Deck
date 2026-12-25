@@ -265,6 +265,11 @@ def boost_layout(app, main, settings_action):
     for i in range(8):
         top = B_ROW_TOP[i % 4] + 26
         x0 = B_LEFT_X if i < 4 else B_RIGHT_R - block
+        if i < 4:   # 왼쪽 칸: 왼쪽부터 숫자, 바로 뒤 칸에 단위(칸 6개, 그림 폭 46 — 겹치는 곳은 투명)
+            for k in range(6):
+                model(CELL_MODEL + i * 10 + k)
+                _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, 46, SMALL["h"]); nid += 1
+            continue
         for k in range(5):
             model(CELL_MODEL + i * 10 + k)
             _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, SMALL["w"], SMALL["h"]); nid += 1
@@ -504,6 +509,10 @@ def l_glyph(code, spec, color):
     """0~9 숫자, 10 '.', 11 빈칸, 12~21 '숫자.'(boost glyph 와 같은 방식)."""
     if code == 11:
         return Image.new("RGBA", (spec["w"], spec["h"]), CLEAR)
+    if code == 22:      # '초'(시간 뒤)
+        im, d = _canvas(spec["w"], spec["h"])
+        d.text((6 * SS, spec["h"] * SS * 0.92), "초", font=_font(KB, round(spec["size"] * 0.26)), fill=color, anchor="ls")
+        return _down(im)
     if code == 10:
         im, d = _canvas(spec["w"], spec["h"])
         dw = spec["size"] * SS * 0.13; base = spec["h"] * SS * 0.92
@@ -546,8 +555,6 @@ def launch_bg(mode, modes):
     d.text((cx, (y + 196 - Y) * SS), modes[mode][1], font=_font(KB, 20), fill=SUB, anchor="mm")
     lim, unit = modes[mode]
     d.text(((L_TIME_X - X) * SS, (101 - Y) * SS), f"{lim} {unit}", font=_font(KB, 18), fill=INK, anchor="lm")
-    tx = L_TIME_X + 4 * L_TIME["p"] + 8
-    d.text(((tx - X) * SS, (L_TIME_Y + L_TIME["h"] * 0.92 - Y) * SS), "초", font=_font(KB, 26), fill=INK, anchor="ls")
     for gx, t in zip(L_REC_X, ("최고", "기록 1", "기록 2", "기록 3")):
         d.text(((gx - X) * SS, (L_REC_Y - 10 - Y) * SS), t, font=_font(KB, 13), fill=INK, anchor="lm")
     l_buttons(d, mode, X, Y)
@@ -582,7 +589,7 @@ def launch_art(A, png):
         out[A.L_STATUS + k] = png(launch_status(k), 16)
     for step in range(A.L_BAR_STEPS + 1):
         out[A.L_BAR + step] = png(launch_bar(step, A.L_BAR_STEPS))
-    for code in range(22):
+    for code in range(23):
         out[L2_BIG + code] = png(l_glyph(code, L_TIME, INK), 16)
         out[L2_GOLD + code] = png(l_glyph(code, L_TIME, GOLD), 16)
         out[L2_SMALL + code] = png(l_glyph(code, L_REC, INK), 16)
@@ -603,8 +610,8 @@ def launch_layout(app, comps, models):
     x, y, w, h, _ = L_OCT
     _props(_find(comps, 202), x=x + (w - 258) // 2, y=y + 232, w=258, h=10)
     p = L_TIME["p"]
-    for k, cid in enumerate(range(203, 208)):      # 시간 5칸(첫 칸은 늘 빈칸 — 다음 칸과 겹쳐 둠)
-        _props(_find(comps, cid), x=L_TIME_X + max(0, k - 1) * p, y=L_TIME_Y, w=L_TIME["w"], h=L_TIME["h"])
+    for k, cid in enumerate(range(203, 208)):      # 시간 5칸: 왼쪽부터 숫자 + '초'(사용자 12/26)
+        _props(_find(comps, cid), x=L_TIME_X + k * p, y=L_TIME_Y, w=L_TIME["w"], h=L_TIME["h"])
     sp = L_SPD["p"]; cx = x + w // 2
     for k, cid in enumerate((208, 209, 210)):
         _props(_find(comps, cid), x=cx - 3 * sp // 2 + k * sp, y=y + 70, w=L_SPD["w"], h=L_SPD["h"])
@@ -612,7 +619,7 @@ def launch_layout(app, comps, models):
     rp = L_REC["p"]
     for first, gx in groups:
         for k in range(5):
-            _props(_find(comps, first + k), x=gx + max(0, k - 1) * rp, y=L_REC_Y, w=L_REC["w"], h=L_REC["h"])
+            _props(_find(comps, first + k), x=gx + k * rp, y=L_REC_Y, w=L_REC["w"], h=L_REC["h"])
     bx, by, bw, bh = L_BTN
     w3 = (bw - 24) / 3
     for k, cid in enumerate((240, 241, 245)):

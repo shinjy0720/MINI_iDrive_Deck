@@ -109,8 +109,12 @@ def boost_over(names, slots):
     for i, (sig, num, unit, f) in enumerate(slots):
         o[str(390 + i)] = 59000 + sig * 2 + 1 if i == 8 else (61140 + sig if i >= 4 else 59000 + sig * 2)
         g = glyphs(num)
-        if i < 8:
-            o[str(320 + i)] = (61100 if i >= 4 else 55000) + round(f * 32)
+        if i < 4:
+            o[str(320 + i)] = 55000 + round(f * 32)
+            for k in range(6):
+                o[str(1400 + i * 10 + k)] = 61000 + g[k] if k < len(g) else (61060 + UNITS.index(unit) if k == len(g) else 57000)
+        elif i < 8:
+            o[str(320 + i)] = 61100 + round(f * 32)
             at = 5 - len(g)
             for k in range(5):
                 o[str(1400 + i * 10 + k)] = 57000 if k < at else 61000 + g[k - at]
@@ -182,19 +186,20 @@ def lcodes(text):
     return out
 
 
-def lrow(base, width, text, center=False):
+def lrow(base, width, text, center=False, left=False, sec=False):
     g = lcodes(text)
-    pad = (width - len(g)) // 2 if center else width - len(g)
+    if sec: g.append(22)
+    pad = (width - len(g)) // 2 if center else 0 if left else width - len(g)
     return [base + (g[i - pad] if 0 <= i - pad < len(g) else 11) for i in range(width)]
 
 
 def launch_vals(A):
     import gp2
     v = {50: A.L_BG + 2, 51: A.L_STATUS + 4, 52: A.L_BAR + A.L_BAR_STEPS}
-    for i, im in enumerate(lrow(gp2.L2_GOLD, 5, "6.21")): v[60 + i] = im
+    for i, im in enumerate(lrow(gp2.L2_GOLD, 5, "6.21", left=True, sec=True)): v[60 + i] = im
     for i, im in enumerate(lrow(gp2.L2_SPEED, 3, "101", True)): v[70 + i] = im
     for first, base, t in ((75, gp2.L2_SMALL, "6.21"), (80, gp2.L2_SMALL, "6.35"), (85, gp2.L2_SMALL, "6.48"), (110, gp2.L2_GOLD_SMALL, "6.21")):
-        for i, im in enumerate(lrow(base, 5, t)): v[first + i] = im
+        for i, im in enumerate(lrow(base, 5, t, left=True)): v[first + i] = im
     return v
 
 
