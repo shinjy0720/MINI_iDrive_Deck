@@ -81,7 +81,7 @@ select{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
  <div class="ctl"><button id="drive">주행 시연</button></div>
  <div class="ctl">RPM <input id="rpm" type="range" min="700" max="7200" value="2350"><b id="rpmv">2350</b></div>
  <div class="ctl">속도 <input id="spd" type="range" min="0" max="220" value="62"><b id="spdv">62</b> km/h</div>
- <div class="ctl">기어 <select id="gear"><option value="auto">자동</option><option value="3">P</option><option value="2">R</option><option value="1">N</option><option value="S">S 모드</option><option value="M">M 모드</option><option value="0">없음(HUD 미설치)</option></select></div>
+ <div class="ctl">기어 <select id="gear"><option value="auto">자동</option><option value="3">P</option><option value="2">R</option><option value="1">N</option><option value="S">S 모드</option><option value="M">M 모드</option><option value="0">HUD 미설치(RPM·속도로 추정)</option></select></div>
  <div class="ctl">경고 <select id="alert"><option value="on">켬(기본)</option><option value="off">모두 끔</option><option value="hot">냉각수 높음 흉내</option></select></div>
 </div>
 <p class="note">· 게이지 4종이 <b>MINI APPS</b> 한 앱에 모였습니다. 왼쪽 탭(빨강 = 지금 화면)으로 전환합니다.
@@ -134,7 +134,7 @@ function shift(){const S=D.C.SH,tg=S.TARGETS[st.target],sh=st.rpm>=tg;
  const ap=st.rpm-(tg-2000);set(1,55,S.LIGHT+(sh?13:ap>0?Math.floor(ap*12/2000):0));
  set(1,56,S.TARGET+st.target);set(1,68,S.MARK+st.target);set(1,57,sh?S.ON:S.OFF);set(1,64,S.KMH);
  let gi=0;const gs=st.gear;
- if(gs==='0')gi=0;else if(gs==='1'||gs==='2'||gs==='3')gi=+gs;else{
+ if(gs==='0'){const ratio=st.spd>2?st.rpm/st.spd:0;gi=st.spd<=2?0:4+(ratio>70?0:ratio>45?1:ratio>33?2:ratio>26?3:ratio>21?4:5)}else if(gs==='1'||gs==='2'||gs==='3')gi=+gs;else{
   const ratio=st.spd>0?st.rpm/st.spd:0;let n=st.spd<3?1:ratio>70?1:ratio>45?2:ratio>33?3:ratio>26?4:ratio>21?5:6;
   gi=4+(n-1)+(gs==='S'?10:gs==='M'?20:0)}
  set(1,76,S.GEAR+gi)}
