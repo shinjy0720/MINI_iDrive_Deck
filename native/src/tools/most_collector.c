@@ -180,12 +180,15 @@ static void write_status(void)
 }
 
 /* 한 요청. 1 = 긍정 답(resp,len), -2 = 부정 답, 0 = 답 없음, -1 = 통로 닫힘 */
+static int ask_ecu(uint8_t ecu, const unsigned char *rq, size_t n, unsigned char *resp, size_t cap, size_t *len);
 static int ask(const unsigned char *rq, size_t n, unsigned char *resp, size_t cap, size_t *len)
+{ return ask_ecu(MOST_ECU_DME, rq, n, resp, cap, len); }
+static int ask_ecu(uint8_t ecu, const unsigned char *rq, size_t n, unsigned char *resp, size_t cap, size_t *len)
 {
     uint64_t t0 = now_ms(), dt;
     enum most_rc r;
     *len = 0;
-    r = most_request_wait(MOST_ECU_DME, rq, n, resp, cap, len, REQ_TIMEOUT_MS);
+    r = most_request_wait(ecu, rq, n, resp, cap, len, REQ_TIMEOUT_MS);
     dt = now_ms() - t0;
     ++st_req; st_ms_sum += dt; if (dt > st_ms_max) st_ms_max = dt;
     if (r == MOST_CLOSED) return -1;
@@ -286,6 +289,32 @@ static int do_batch(enum kind k, struct item **pick, unsigned np, uint64_t t)
     return 1;
 }
 
+/* 변속기 온도(12/26 사용자 "예전에 불러와진 값"): DME 가 아니라 변속기(EGS, 0x18)에 따로 22 40A0, 2초마다.
+ * 실차 12/18(패들 없는 DCT, EGS 0F2380): 40A0 = 01 49 → ÷4 = 82.25 °C(원작 v0.7.20 GSGE01 표와 같음, CP Wide View 가 MOST 통로로 읽음).
+ * 거절·답 없음이면 2분 쉬고 다시(아이신 6단 등 다른 변속기는 번호가 달라 '--'). */
+static uint64_t g_trans_due, g_trans_fail;
+static int g_want_trans;
+static int run_trans(uint64_t t)
+{
+    unsigned char rq[3] = {0x22, 0x40, 0xa0}, resp[16];
+    size_t len;
+    int rc;
+    if (!g_want_trans || t < g_trans_due || t < g_trans_fail) return 0;
+    g_trans_due = t + SLOW_MS;
+    rc = ask_ecu(0x18, rq, sizeof rq, resp, sizeof resp, &len);
+    if (rc == -1) return -1;
+    if (rc == 1 && len >= 5 && resp[0] == 0x62 && resp[1] == 0x40 && resp[2] == 0xa0) {
+        double c = (((unsigned)resp[3] << 8) | resp[4]) / 4.0;
+        if (c >= -40 && c <= 200) {
+            set_value(BD_TRANS, c);
+            g_observed[BD_TRANS] = t; ++st_values;
+            return 0;
+        }
+    }
+    g_trans_fail = t + FAIL_MS;
+    return 0;
+}
+
 /* 지금 물을 같은 종류를 묶어서: OBD 6개, DID 7개(요청 15바이트)까지. 반환 -1 = 통로 닫힘 */
 static int run_kind(enum kind k, uint64_t t)
 {
@@ -309,6 +338,7 @@ static int run_kind(enum kind k, uint64_t t)
 static void build_list(unsigned mask, int diesel)
 {
 #define W(s) (mask & (1u << (s)))
+    g_want_trans = !diesel && W(BD_TRANS);
     if (!diesel) {
         if (W(BD_BOOST)) { add(DID, 0x4201, -1, AMBIENT_MS, -1); g_ambient = &g_items[g_n - 1]; add(DID, 0x4205, BD_BOOST, 0, -1); }
         if (W(BD_AFR)) { add(DID, 0x5889, BD_AFR, 0, -1); add(PID, 0x24, BD_AFR, 0, BD_AFR); }
@@ -389,7 +419,7 @@ int main(int argc, char **argv)
         snprintf(st_last, sizeof st_last, "MOST up");
         while (g_running && getppid() == parent) {
             uint64_t t = now_ms();
-            if (run_kind(PID, t) < 0 || run_kind(DID, t) < 0) break;   /* 통로 닫힘: 다시 열기 */
+            if (run_kind(PID, t) < 0 || run_kind(DID, t) < 0 || run_trans(t) < 0) break;   /* 통로 닫힘: 다시 열기 */
             st_cycle_ms = now_ms() - t;
             send_frame();
             write_status();

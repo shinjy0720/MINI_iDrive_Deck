@@ -14,8 +14,13 @@ static void put2(uint8_t *p, unsigned v) { p[0] = (uint8_t)(v >> 8); p[1] = (uin
 enum most_rc most_request_wait(uint8_t ecu, const uint8_t *rq, size_t n, uint8_t *resp, size_t cap, size_t *len, unsigned to)
 {
     size_t i, o = 1;
-    (void)ecu; (void)cap; (void)to;
+    (void)cap; (void)to;
     if (++nreq > 60) g_running = 0;
+    if (ecu == 0x18) {   /* 변속기: 22 40A0 → 01 49 (82.25 °C) */
+        if (n == 3 && rq[0] == 0x22 && rq[1] == 0x40 && rq[2] == 0xa0) { resp[0] = 0x62; resp[1] = 0x40; resp[2] = 0xa0; resp[3] = 0x01; resp[4] = 0x49; *len = 5; return MOST_REPLY; }
+        resp[0] = 0x7f; resp[1] = rq[0]; resp[2] = 0x31; *len = 3; return MOST_REPLY;
+    }
+    if (ecu != MOST_ECU_DME) return MOST_TIMEOUT;
     if (rq[0] == 0x01) {
         resp[0] = 0x41;
         if (n > 2) multi_seen = 1;
@@ -62,9 +67,9 @@ static void run(int multi_ok_)
     bd_frame f, last;
     char buf[BD_MAX_PACKET + 1];
     unsigned m = (1u << BD_BOOST) | (1u << BD_AFR) | (1u << BD_TIMING) | (1u << BD_IAT) | (1u << BD_COOLANT) |
-                 (1u << BD_OIL_TEMP) | (1u << BD_BATTERY) | (1u << BD_RPM) | (1u << BD_LOAD);
+                 (1u << BD_OIL_TEMP) | (1u << BD_BATTERY) | (1u << BD_RPM) | (1u << BD_LOAD) | (1u << BD_TRANS);
     did_multi_ok = multi_ok_; nreq = 0; multi_seen = 0; g_running = 1; g_n = 0; memset(g_multi_off_until, 0, sizeof g_multi_off_until); memset(g_multi_never, 0, sizeof g_multi_never);
-    g_ambient = g_baro = 0; memset(g_observed, 0, sizeof g_observed);
+    g_ambient = g_baro = 0; memset(g_observed, 0, sizeof g_observed); g_trans_due = g_trans_fail = 0;
     setsockopt(rx, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
     memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(BD_UDP_PORT); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     assert(bind(rx, (struct sockaddr *)&a, sizeof a) == 0);
@@ -94,6 +99,7 @@ static void run(int multi_ok_)
     assert(last.value[BD_COOLANT] > 104.9 && last.value[BD_COOLANT] < 105.1);
     assert(last.value[BD_OIL_TEMP] == 100 && (last.valid & (1u << BD_IAT)));
     assert(!(last.valid & (1u << BD_AFR)));   /* 0x5889 거절, 0x24 없음 */
+    assert((last.valid & (1u << BD_TRANS)) && last.value[BD_TRANS] == 82.25);   /* 변속기(18) 40A0 */
 }
 
 int main(void)

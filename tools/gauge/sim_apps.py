@@ -50,7 +50,21 @@ def main():
     sdef = [[float(lo), float(hi), t] for lo, hi, t in
             re.findall(r'SIGNAL\(\w+, "[^"]*", ([-\d.]+), ([-\d.]+), (\w+),', (root / "native/src/common/boost_signals.def").read_text())]
     knames = [w for w, _ in re.findall(r'\{"([^"]+)", "([^"]+)"\}', (root / "native/src/common/ko_names.h").read_text())][:len(sdef)]
-    data = dict(sdef=sdef, knames=knames, states=states, models=models, maps={k: {str(a): b for a, b in v.items()} for k, v in maps.items()},
+    # 차의 게이지 구성 목록(상태 510 의 radiobutton, 모델 5300+신호)과 차 기본 칸(_defaults/BoostDeck.signals) 그대로
+    picks = []
+    for st510 in pkg.app.iter("hmiState"):
+        if st510.get("id") == "510":
+            picks = [int(c.get("model")) - 5300 for c in st510.find("components") if c.tag == "radiobutton" and c.get("model")]
+            break
+    import zipfile
+    defaults = list(range(9))
+    try:
+        sig = zipfile.ZipFile(sys.argv[1]).read("_defaults/BoostDeck.signals")
+        if sig[:1] == b"B" and len(sig) >= 12:
+            defaults = list(sig[3:12])
+    except KeyError:
+        pass
+    data = dict(sdef=sdef, knames=knames, picks=picks, defaults=defaults, states=states, models=models, maps={k: {str(a): b for a, b in v.items()} for k, v in maps.items()},
                 imgs=imgs, C=const, tag=tag)
     html = TEMPLATE.replace("/*DATA*/", json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     out.write_text(html, encoding="utf-8")
@@ -119,7 +133,7 @@ const st={rpm:2350,spd:62,drive:false,t:0,gear:'auto',alert:'on',
  target:3,mode:2,lt:{state:'ready',run:false,start:0,time:0,best:null,recs:[],newBest:false},
  ec:{state:'idle',page:0,codes:[],msg:"'엔진 코드 읽기'를 누르세요"}};
 // 실시간 게이지: 칸 9개(왼 1~4, 오른 1~4, 가운데)와 설정 — 차 기본값(build.py mini_defaults)과 같게
-st.slots=[9,7,4,3,6,5,2,1,0];
+st.slots=D.defaults.slice();
 st.pref={press:1,speed:1,temp:1,chime:0,cool:4,oilt:9,oilp:2};
 const UNITS=["","bar","psi","kPa","deg","°C","°F","%","V","rpm","km/h","mph","g/s","L/h"];
 const SD=D.sdef,KN=D.knames;
@@ -224,7 +238,7 @@ function sec(t){const d=document.createElement('div');d.className='osec';d.textC
 function show(v){OL.innerHTML='';OL.scrollTop=0;const top=ostack.length<=1;document.getElementById('oback').style.visibility=top?'hidden':'visible';
  if(v.k==='root'){OT.textContent='실시간 게이지 옵션';row('게이지 구성','›',()=>go({k:'slots'}));row('설정','›',()=>go({k:'set'}))}
  else if(v.k==='slots'){OT.textContent='게이지 구성';sec('칸을 고르면 보여 줄 항목을 바꿉니다');st.slots.forEach((g,i)=>row(SLOTN[i],KN[g],()=>go({k:'pick',i})))}
- else if(v.k==='pick'){OT.textContent=SLOTN[v.i]+' 항목';KN.forEach((n,g)=>row(n,'',()=>{st.slots[v.i]=g;toast(SLOTN[v.i]+' → '+n);back()},st.slots[v.i]===g))}
+ else if(v.k==='pick'){OT.textContent=SLOTN[v.i]+' 항목';(D.picks.length?D.picks:KN.map((_,g)=>g)).forEach(g=>{const n=KN[g];row(n,'',()=>{st.slots[v.i]=g;toast(SLOTN[v.i]+' → '+n);back()},st.slots[v.i]===g)})}
  else if(v.k==='set'){OT.textContent='설정';SET.forEach((s,i)=>{const c=st.pref[s[1]];row(s[0],s[2]?s[2][c]:s[4](c),()=>go({k:'choose',i}))})}
  else if(v.k==='choose'){const s=SET[v.i];OT.textContent=s[0];const n=s[2]?s[2].length:s[3];
   for(let c=0;c<n;c++)row(s[2]?s[2][c]:s[4](c),'',()=>{st.pref[s[1]]=c;back()},st.pref[s[1]]===c)}}
