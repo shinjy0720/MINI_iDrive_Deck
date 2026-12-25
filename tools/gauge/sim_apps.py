@@ -81,12 +81,12 @@ select{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
  <div class="ctl"><button id="drive">주행 시연</button></div>
  <div class="ctl">RPM <input id="rpm" type="range" min="700" max="7200" value="2350"><b id="rpmv">2350</b></div>
  <div class="ctl">속도 <input id="spd" type="range" min="0" max="220" value="62"><b id="spdv">62</b> km/h</div>
- <div class="ctl">기어 <select id="gear"><option value="auto">자동</option><option value="3">P</option><option value="2">R</option><option value="1">N</option><option value="S">S 모드</option><option value="M">M 모드</option><option value="0">HUD 미설치(RPM·속도로 추정)</option></select></div>
+ <div class="ctl">기어 <select id="gear"><option value="auto">자동</option><option value="3">P</option><option value="2">R</option><option value="1">N</option><option value="S">S 모드</option><option value="M">M 모드</option><option value="0">HUD 미설치(iDrive 차량 정보로 단수만)</option></select></div>
  <div class="ctl">경고 <select id="alert"><option value="on">켬(기본)</option><option value="off">모두 끔</option><option value="hot">냉각수 높음 흉내</option></select></div>
 </div>
 <p class="note">· 게이지 4종이 <b>MINI APPS</b> 한 앱에 모였습니다. 왼쪽 탭(빨강 = 지금 화면)으로 전환합니다.
  · 실시간 게이지의 '게이지 구성'·'설정'은 iDrive 옵션 메뉴에 있습니다(이 시뮬레이터에는 없음).
- · 변속 게이지의 기어는 카플레이 HUD Wide View 가 설치된 차에서 나옵니다(없으면 '-').
+ · 변속 게이지의 기어: HUD Wide View 있으면 P·R·N·S·M 까지, 없으면 iDrive 차량 정보에서 P·R·N·단수(S/M 표시 없음).
  · 경고(정상 판단)는 냉각수 온도·엔진 오일 온도·유압 세 가지만 봅니다.</p>
 </div>
 <script>
