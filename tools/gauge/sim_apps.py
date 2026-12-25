@@ -61,7 +61,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 .wrap{max-width:1320px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:0 0 4px}.lead{color:var(--sub);font-size:13px;margin:0 0 12px}
 .screen{position:relative;width:100%;aspect-ratio:1280/480;background:#000;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
-canvas{width:100%;height:100%;display:block;cursor:pointer}
+canvas{width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
 .grp{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .grp button{background:var(--card);color:var(--ink);border:0;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer;border-right:1px solid var(--line)}
@@ -76,7 +76,7 @@ select{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 <h1>MINI iDrive 게이지 시뮬레이터 <span id="tag" style="color:var(--sub);font-size:14px"></span></h1>
 <p class="lead">실제 릴리스의 그림과 화면 배치(XML)를 그대로 씁니다. 화면 속 탭·버튼을 눌러 보세요.</p>
 <div class="bar"><span class="lbl">iDrive 바탕(흉내)</span><div class="grp" id="themes"><button data-t="teal" class="on">화이트(청록)</button><button data-t="black">블랙</button></div></div>
-<div class="screen"><canvas id="c" width="1280" height="480"></canvas></div>
+<div class="screen" style="position:relative"><canvas id="c" width="1280" height="480"></canvas><div id="toast" style="position:absolute;left:50%;bottom:8%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none"></div></div>
 <div class="bar">
  <div class="ctl"><button id="drive">주행 시연</button></div>
  <div class="ctl">RPM <input id="rpm" type="range" min="700" max="7200" value="2350"><b id="rpmv">2350</b></div>
@@ -98,6 +98,7 @@ keys.forEach(k=>{const im=new Image();im.onload=()=>{loaded++};im.src='data:imag
 const DECKS=['BoostDeck','ShiftDeck','LaunchDeck','EngineCodes'];
 function M(deck,own){if(!deck)return String(own);const m=D.maps[DECKS[deck]]||{};return String(m[own]||own)}
 function R(deck,img){const r=D.C.REMAP[deck]||{};return r[img]||img}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.opacity=0,1600)}
 let theme='teal',deck=0;const val={};   // 모델 → 그림 번호 / 글자
 function set(dk,own,v){val[M(dk,own)]=typeof v==='number'?R(dk,v):v}
 // ---------- 상태
@@ -153,23 +154,31 @@ function codes(){const e=st.ec;set(3,80,e.msg);const n=e.codes.length;set(3,98,e
  for(let i=0;i<4;i++){const r=e.codes[e.page*4+i];set(3,81+i,r?r[0]:'');set(3,91+i,r?r[1]:'')}}
 // ---------- 동작(합본 동작 번호 → 덱 자기 번호)
 function own(dk,id){const m=D.maps[DECKS[dk]]||{};for(const k in m)if(String(m[k])===String(id))return +k;return +id}
-function act(a){a=+a;if(a>=1211&&a<=1214){deck=a-1211;return}
+// 탭 동작 번호는 합치기 때 다시 매겨져서 바뀜 → 고정 번호 대신 왼쪽 탭 줄의 위치(위에서 몇 번째)로 덱을 정함
+const TAB={};D.states.forEach(L=>L.forEach(k=>{if(k.t==='b'&&k.a&&k.x<150&&k.w<120)TAB[+k.a]=Math.round((k.y-45)/91)}));
+function act(a){a=+a;if(a in TAB){deck=TAB[a];return}
  if(deck==1){const o=own(1,a);if(o>=400&&o<=404)st.target=o-400}
- else if(deck==2){const o=own(2,a);if(o==43)st.mode=2;else if(o==44)st.mode=3;else if(o==46){if(confirm('이 구간 기록을 지울까요? (최고·최근 3회)')){st.lt.best=null;st.lt.recs=[]}}
+ else if(deck==2){const o=own(2,a);if(o==43)st.mode=2;else if(o==44)st.mode=3;else if(o==46){{const n=performance.now();if(st.clrAt&&n-st.clrAt<2500){st.lt.best=null;st.lt.recs=[];st.clrAt=0;toast('기록을 지웠습니다')}else{st.clrAt=n;toast('한 번 더 누르면 기록을 지웁니다')}}}
   if(o==43||o==44){st.lt.state='ready';st.lt.time=0}}
  else if(deck==3){const o=own(3,a),e=st.ec;
   if(o==23){e.state='busy';e.msg='코드 읽는 중…';setTimeout(()=>{e.state='done';e.codes=DEMO.slice();e.page=0;e.msg='DME · 고장 코드 '+e.codes.length+'개'},900)}
   else if(o==29&&e.codes.length){e.page=(e.page+1)%Math.ceil(e.codes.length/4);e.msg='DME · 고장 코드 '+e.codes.length+'개  ('+(e.page+1)+'/'+Math.ceil(e.codes.length/4)+')'}
-  else if(o==25){if(confirm('저장된 코드와 그때의 기록(프리즈 프레임)을 지웁니다')){e.state='busy';e.msg='지우는 중…';setTimeout(()=>{e.state='done';e.codes=[];e.page=0;e.msg='DME · 고장 코드 없음'},900)}}}}
+  else if(o==25){{const n=performance.now();if(!(st.ecAt&&n-st.ecAt<2500)){st.ecAt=n;toast('한 번 더 누르면 저장된 코드를 지웁니다');return}st.ecAt=0;e.state='busy';e.msg='지우는 중…';setTimeout(()=>{e.state='done';e.codes=[];e.page=0;e.msg='DME · 고장 코드 없음'},900)}}}}
 // ---------- 그리기
 function draw(){g.fillStyle=theme==='teal'?'#33899c':'#26262a';g.fillRect(0,0,1280,480);
  g.fillStyle='#e6e6e8';g.font='28px "Noto Sans KR",sans-serif';g.textBaseline='top';g.fillText('MINI APPS',57,8);g.fillText('18:49',1100,8);g.fillStyle='#5ad1d1';g.fillRect(0,46,1260,2);
  for(const k of D.states[deck]){const y=k.y+OY;
   if(k.t==='l'){const t=val[k.m];if(t){g.fillStyle='#fff';g.font='26px "Noto Sans KR",sans-serif';g.textBaseline='middle';g.fillText(t,k.x,y+k.h/2);g.textBaseline='top'}continue}
   if(!k.m)continue;const id=val[k.m]!==undefined?val[k.m]:D.models[k.m];const im=IMG[id];if(!im||!im.complete||!k.w)continue;
-  const s=Math.min(k.w/im.width,k.h/im.height);g.drawImage(im,k.x,y,im.width*s,im.height*s)}}
-c.addEventListener('click',ev=>{const r=c.getBoundingClientRect(),x=(ev.clientX-r.left)*1280/r.width,y=(ev.clientY-r.top)*480/r.height-OY;
- for(const k of D.states[deck])if(k.t==='b'&&k.a&&x>=k.x&&x<k.x+k.w&&y>=k.y&&y<k.y+k.h){act(k.a);break}});
+  const s=Math.min(k.w/im.width,k.h/im.height);g.drawImage(im,k.x,y,im.width*s,im.height*s)}
+ if(flash&&performance.now()-flash.t<180){const k=flash.k;g.fillStyle='rgba(255,255,255,.25)';g.fillRect(k.x,k.y+OY,k.w,k.h)}}
+// 터치·마우스 모두(pointerdown): 손가락은 조금 빗나가도 가장 가까운 버튼(16 px 안)을 누른 걸로, 누른 곳은 잠깐 밝게
+let flash=null;
+function hit(cx,cy){const r=c.getBoundingClientRect(),x=(cx-r.left)*1280/r.width,y=(cy-r.top)*480/r.height-OY;let best=null,bd=17;
+ for(const k of D.states[deck]){if(k.t!=='b'||!k.a)continue;const dx=Math.max(k.x-x,0,x-(k.x+k.w)),dy=Math.max(k.y-y,0,y-(k.y+k.h)),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=k}}
+ if(best){flash={k:best,t:performance.now()};act(best.a)}}
+c.addEventListener('pointerdown',ev=>{ev.preventDefault();hit(ev.clientX,ev.clientY)});
+c.addEventListener('contextmenu',ev=>ev.preventDefault());
 document.querySelectorAll('#themes button').forEach(b=>b.onclick=()=>{theme=b.dataset.t;document.querySelectorAll('#themes button').forEach(x=>x.classList.toggle('on',x===b))});
 const rpm=document.getElementById('rpm'),spd=document.getElementById('spd');
 rpm.oninput=()=>{st.rpm=+rpm.value;document.getElementById('rpmv').textContent=st.rpm};
