@@ -64,7 +64,7 @@ def main():
             defaults = list(sig[3:12])
     except KeyError:
         pass
-    data = dict(sdef=sdef, knames=knames, picks=picks, defaults=defaults, states=states, models=models, maps={k: {str(a): b for a, b in v.items()} for k, v in maps.items()},
+    data = dict(uclass=gp2.UNIT_CLASS, sdef=sdef, knames=knames, picks=picks, defaults=defaults, states=states, models=models, maps={k: {str(a): b for a, b in v.items()} for k, v in maps.items()},
                 imgs=imgs, C=const, tag=tag)
     html = TEMPLATE.replace("/*DATA*/", json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     out.write_text(html, encoding="utf-8")
@@ -160,7 +160,8 @@ function alertMask(){const P=st.pref;let m=0;if(P.cool&&raw(7)>tThr(P.cool))m|=1
 function boost(){slots().forEach(([sig,num,unit,f],i)=>{f=Math.max(0,Math.min(1,f));const gg=glyphs(num);
  set(0,390+i,i==8?59000+sig*2+1:(i>=4?61140+sig:59000+sig*2));
  if(i<4){set(0,320+i,55000+Math.round(f*32));for(let k=0;k<6;k++)set(0,1400+i*10+k,k<gg.length?61000+gg[k]:(k==gg.length?61060+UNITS.indexOf(unit):57000))}
- else if(i<8){set(0,320+i,61100+Math.round(f*32));const at=5-gg.length;for(let k=0;k<5;k++)set(0,1400+i*10+k,k<at?57000:61000+gg[k-at]);set(0,1400+i*10+5,61060+UNITS.indexOf(unit))}
+ else if(i<8){set(0,320+i,61100+Math.round(f*32));const at=5-gg.length,ui=UNITS.indexOf(unit),cl=D.uclass[ui];
+  for(let c=0;c<4;c++)for(let k=0;k<6;k++){const mid=c==0?1400+i*10+k:1500+(i-4)*18+(c-1)*6+k;set(0,mid,c!=cl?57000:k==5?61060+ui:k<at?57000:61000+gg[k-at])}}
  else{set(0,328,58000+Math.round(f*20));const odd=gg.length%2==1,cells=odd?5:4,at=Math.floor((cells-gg.length)/2);
   for(let k=0;k<9;k++){const five=k<5,kk=five?k:k-5;set(0,1480+k,(five==odd&&kk>=at&&kk<at+gg.length)?61030+gg[kk-at]:57000)}set(0,1489,61080+UNITS.indexOf(unit))}});
  const P=st.pref,off=!P.cool&&!P.oilt&&!P.oilp,m=alertMask();

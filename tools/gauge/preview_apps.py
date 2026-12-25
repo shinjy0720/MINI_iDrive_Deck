@@ -104,6 +104,7 @@ UNITS = ["", "bar", "psi", "kPa", "deg", "°C", "°F", "%", "V", "rpm", "km/h", 
 
 
 def boost_over(names, slots):
+    import gp2
     """slots: [(신호번호, '숫자', 단위, 막대 0~1)] × 9 (0~3 왼쪽, 4~7 오른쪽, 8 가운데)."""
     o = {}
     for i, (sig, num, unit, f) in enumerate(slots):
@@ -116,9 +117,14 @@ def boost_over(names, slots):
         elif i < 8:
             o[str(320 + i)] = 61100 + round(f * 32)
             at = 5 - len(g)
-            for k in range(5):
-                o[str(1400 + i * 10 + k)] = 57000 if k < at else 61000 + g[k - at]
-            o[str(1400 + i * 10 + 5)] = 61060 + UNITS.index(unit)
+            ui = UNITS.index(unit)
+            for c in range(4):   # 단위 폭 묶음(gp2.UNIT_CLASS): 맞는 벌만 채움
+                for k in range(6):
+                    mid = 1400 + i * 10 + k if c == 0 else gp2.RIGHT_CLASS_MODEL + (i - 4) * 18 + (c - 1) * 6 + k
+                    v = 57000
+                    if c == gp2.UNIT_CLASS[ui]:
+                        v = 61060 + ui if k == 5 else (57000 if k < at else 61000 + g[k - at])
+                    o[str(mid)] = v
         else:
             o[str(328)] = 58000 + round(f * 20)
             odd = len(g) % 2 == 1
@@ -218,7 +224,7 @@ def main():
     sts = pkg.entry_states()
     # 신호 번호(boost_signals.def): 0 부스트 1 공연비 2 점화 3 흡기 4 변속기 5 레일 6 유압 7 냉각수 9 오일온도
     boost = boost_over(None, [(9, "102.0", "°C", .68), (7, "94.0", "°C", .6), (4, "88.0", "°C", .52), (3, "34.0", "°C", .24),
-                              (6, "4.2", "bar", .55), (5, "210", "bar", .6), (2, "12.5", "deg", .45), (1, "14.7", "", .5),
+                              (2, "25.0", "deg", .65), (10, "14.14", "V", .7), (9, "102.4", "°C", .6), (13, "100.0", "%", 1.0),
                               (0, "1.24", "bar", .7)])
     names = ["boost", "shift", "launch", "codes"]
     sys.path.insert(0, str(Path(__file__).parent))

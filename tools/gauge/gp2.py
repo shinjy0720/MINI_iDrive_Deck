@@ -36,6 +36,25 @@ G2_GLYPH_SMALL, G2_GLYPH_BIG = 61000, 61030
 G2_UNIT_SMALL, G2_UNIT_BIG = 61060, 61080
 G2_BAR_RIGHT, G2_NAME_RIGHT, G2_STATUS_OK = 61100, 61140, 61190
 UNITS = ["", "bar", "psi", "kPa", "°", "°C", "°F", "%", "V", "rpm", "km/h", "mph", "g/s", "L/h"]
+# 오른쪽 칸 숫자+단위를 칸 끝에 붙이기(사용자 12/26): 단위 글자 폭이 달라 빈틈이 생겨, 단위 폭 묶음마다 칸 한 벌(숫자 5 + 단위)을
+# 따로 두고 프로그램이 맞는 벌만 채움. 묶음 = 단위 폭(16px 굵게): 0 ~10 · 1 ~23 · 2 ~30 · 3 ~42 px. boost_deck.cpp kUnitClass 와 같아야 함
+UNIT_CLASS = [0, 2, 1, 2, 0, 1, 1, 1, 0, 3, 3, 3, 2, 2]
+UNIT_CLASS_W = [10, 23, 30, 42]
+RIGHT_CLASS_MODEL = 1500   # 묶음 1~3: 1500 + (칸-4)*18 + (묶음-1)*6 + k (묶음 0 은 원래 1400+칸*10+k)
+
+
+def _check_unit_class():
+    """프로그램(boost_deck.cpp)의 kUnitClass 표와 같은지 — 다르면 빌드 멈춤"""
+    import re
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[2] / "native/src/plugins/boost_deck.cpp"
+    if not src.exists():
+        return
+    m = re.search(r"kUnitClass\[\]\s*=\s*\{([^}]*)\}", src.read_text(encoding="utf-8"))
+    assert m and [int(x) for x in m.group(1).split(",")] == UNIT_CLASS, "gp2.UNIT_CLASS 와 boost_deck.cpp kUnitClass 가 다름"
+
+
+_check_unit_class()
 CELL_MODEL = 1400
 SMALL = dict(p=23, w=27, h=36, size=30)          # 칸 숫자: 칸 간격 22, 그림 폭 26(점이 다음 칸 앞 여백에 걸침)
 BIG = dict(p=70, w=84, h=96, size=92)           # 가운데 큰 숫자(점은 다음 칸 앞 여백에 걸침)
@@ -307,11 +326,16 @@ def boost_layout(app, main, settings_action):
                 model(CELL_MODEL + i * 10 + k)
                 _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, 46, SMALL["h"]); nid += 1
             continue
-        for k in range(5):
-            model(CELL_MODEL + i * 10 + k)
-            _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, SMALL["w"], SMALL["h"]); nid += 1
-        model(CELL_MODEL + i * 10 + 5)
-        _img(comps, nid, CELL_MODEL + i * 10 + 5, x0 + 5 * SMALL["p"] + 2, top, 46, 36); nid += 1
+        for c, cw in enumerate(UNIT_CLASS_W):
+            xc = B_RIGHT_R - 5 - 5 * SMALL["p"] - cw     # 숫자 5칸 + 2 + 단위(글자 3px 들여) 끝 = 칸 끝
+            for k in range(6):
+                mid = CELL_MODEL + i * 10 + k if c == 0 else RIGHT_CLASS_MODEL + (i - 4) * 18 + (c - 1) * 6 + k
+                model(mid)
+                if k < 5:
+                    _img(comps, nid, mid, xc + k * SMALL["p"], top, SMALL["w"], SMALL["h"])
+                else:
+                    _img(comps, nid, mid, xc + 5 * SMALL["p"] + 2, top, 46, 36)
+                nid += 1
     cx = hx + hw // 2
     for k in range(9):
         five = k < 5

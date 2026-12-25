@@ -73,6 +73,10 @@ const unsigned kStatusOk = 61190u;        // 경고 없을 때 상태 줄 표시
 const unsigned kStatusOff = 61191u;       // 경고 3개 모두 꺼짐(회색 점)
 const unsigned kCellModel = 1400u;        // 칸 i: 1400+i*10+k(글자칸 0~4), +5 단위. 가운데: 1480~1484(5칸) 1485~1488(4칸) 1489 단위
 const unsigned kRowCells = 5;
+// 오른쪽 칸 단위 폭 묶음(gp2.UNIT_CLASS 와 같게, kUnitNames 순서): 묶음마다 칸 한 벌이 오른쪽 끝에 맞춰 놓여 있음
+const unsigned char kUnitClass[] = {0, 2, 1, 2, 0, 1, 1, 1, 0, 3, 3, 3, 2, 2};
+const unsigned kUnitClasses = 4;
+const unsigned kRightClassModel = 1500u;   // 묶음 1~3: 1500 + (칸-4)*18 + (묶음-1)*6 + k
 const char* const kUnitNames[] = {"", "bar", "psi", "kPa", "deg", "\260C", "\260F", "%", "V", "rpm", "km/h", "mph", "g/s", "L/h"};
 unsigned unitIndex(const char* u) {
     for (unsigned k=0;k<sizeof kUnitNames/sizeof kUnitNames[0];++k) if (!strcmp(u,kUnitNames[k])) return k;
@@ -157,7 +161,7 @@ class BoostDeck : public DECK_BASE {
     void restartCollector();
     char labels_[kBarCount][128];
     unsigned images_[kBarCount], dials_[kBarCount];
-    unsigned cells_[kBarCount][10];   // 마지막으로 보낸 글자칸·단위 그림(같으면 안 보냄)
+    unsigned cells_[kBarCount][24];   // 마지막으로 보낸 글자칸·단위 그림(같으면 안 보냄)
     void showCells(unsigned slot, const char* number, const char* unit);
     // What each gauge was last built from; an unchanged gauge needs no formatting.
     struct Shown { bool valid, fresh, circular; unsigned signal, units; double value; };
@@ -660,20 +664,25 @@ void BoostDeck::showCells(unsigned slot, const char* number, const char* unit) {
     const bool big=slot==kVerticalSlot;
     const unsigned n=glyphCodes(number,g,big ? 5 : kRowCells);
     const unsigned base=big ? kGlyphBig : kGlyphSmall;
-    unsigned want[10];
-    unsigned models[10], count=0;
+    unsigned want[24];
+    unsigned models[24], count=0;
     if (!big && slot<4) {   // 왼쪽 칸(사용자 12/26): 왼쪽부터 숫자, 바로 뒤 칸에 단위 — 오른쪽 칸을 거울로
         for (unsigned k=0;k<=kRowCells;++k) {
             want[count]=k<n ? base+g[k] : k==n ? kUnitSmall+unitIndex(unit) : kTransparent;
             models[count++]=kCellModel+slot*10u+k;
         }
-    } else if (!big) {   // 오른쪽 칸: 오른쪽 맞춤 5칸 + 단위
-        for (unsigned k=0;k<kRowCells;++k) {
-            const unsigned at=kRowCells-n;   // 앞쪽 빈칸
-            want[count]=k<at ? kTransparent : base+g[k-at];
-            models[count++]=kCellModel+slot*10u+k;
+    } else if (!big) {   // 오른쪽 칸: 단위 폭 묶음에 맞는 벌만 오른쪽 맞춤 5칸 + 단위, 나머지 벌은 비움
+        const unsigned ui=unitIndex(unit);
+        const unsigned cls=ui<sizeof kUnitClass ? kUnitClass[ui] : 3u;
+        for (unsigned c=0;c<kUnitClasses;++c) {
+            for (unsigned k=0;k<=kRowCells;++k) {
+                const unsigned at=kRowCells-n;   // 앞쪽 빈칸
+                unsigned img=kTransparent;
+                if (c==cls) img=k==kRowCells ? kUnitSmall+ui : k<at ? kTransparent : base+g[k-at];
+                want[count]=img;
+                models[count++]=c==0 ? kCellModel+slot*10u+k : kRightClassModel+(slot-4u)*18u+(c-1u)*6u+k;
+            }
         }
-        want[count]=kUnitSmall+unitIndex(unit); models[count++]=kCellModel+slot*10u+5u;
     } else {      // 가운데: 글자 수가 홀수면 5칸 벌, 짝수면 4칸 벌(반 칸 어긋난 자리)에 가운데 맞춤
         const bool odd=n%2u==1u;
         const unsigned cells=odd ? 5u : 4u, at=(cells-(n<cells ? n : cells))/2u;
