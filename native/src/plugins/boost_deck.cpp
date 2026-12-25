@@ -68,7 +68,7 @@ const unsigned kAlertSignals[] = {BD_COOLANT, BD_OIL_TEMP, BD_OIL};
 const unsigned kGlyphSmall = 61000u, kGlyphBig = 61030u;
 const unsigned kUnitSmall = 61060u, kUnitBig = 61080u;
 const unsigned kBarRightFirst = 61100u;   // 오른쪽 칸 막대(오른쪽→왼쪽), 33단계
-const unsigned kNameRightFirst = 61140u;  // 오른쪽 칸 이름(오른쪽 맞춤) + 신호
+const unsigned kNameRightFirst = 61140u;  // 칸 이름(오른쪽 맞춤 그림) + 신호 — 양쪽 칸(12/26 한 줄 배치)
 const unsigned kStatusOk = 61190u;        // 경고 없을 때 상태 줄 표시(초록 점)
 const unsigned kStatusOff = 61191u;       // 경고 3개 모두 꺼짐(회색 점)
 const unsigned kCellModel = 1400u;        // 칸 i: 1400+i*10+k(글자칸 0~4), +5 단위. 가운데: 1480~1484(5칸) 1485~1488(4칸) 1489 단위
@@ -626,7 +626,7 @@ void BoostDeck::updateAssignments() {
         const char* caption=kGaugeCaptions[signal][i==kVerticalSlot];
         updateModel(370u+i,bmw::BasicString<char>(caption));
         // 칸 이름은 그림(한글, GP 글씨체)으로: 59000 + 신호*2 (+1 세로 칸)
-        // GP2: 왼쪽 4칸 = 왼쪽 맞춤(59000+신호*2), 오른쪽 4칸 = 오른쪽 맞춤(61140+신호), 가운데 = 가운데 맞춤(+1)
+        // GP2(12/26 한 줄 배치): 양쪽 8칸 = 오른쪽 맞춤 이름(61140+신호), 가운데 = 가운데 맞춤(59000+신호*2+1)
         updateModel(390u+i,bmw::ImageID(i==kVerticalSlot ? kKoNameImageFirst+signal*2u+1u :
                                          kNameRightFirst+signal));   // 12/26: 왼쪽·오른쪽 모두 숫자 왼쪽 + 이름 오른쪽(한 줄)
     }
@@ -667,13 +667,6 @@ void BoostDeck::showCells(unsigned slot, const char* number, const char* unit) {
             want[count]=k<n ? base+g[k] : k==n ? kUnitSmall+unitIndex(unit) : kTransparent;
             models[count++]=kCellModel+slot*10u+k;
         }
-    } else if (!big) {   // 오른쪽 칸: 오른쪽 맞춤 5칸 + 단위
-        for (unsigned k=0;k<kRowCells;++k) {
-            const unsigned at=kRowCells-n;   // 앞쪽 빈칸
-            want[count]=k<at ? kTransparent : base+g[k-at];
-            models[count++]=kCellModel+slot*10u+k;
-        }
-        want[count]=kUnitSmall+unitIndex(unit); models[count++]=kCellModel+slot*10u+5u;
     } else {      // 가운데: 글자 수가 홀수면 5칸 벌, 짝수면 4칸 벌(반 칸 어긋난 자리)에 가운데 맞춤
         const bool odd=n%2u==1u;
         const unsigned cells=odd ? 5u : 4u, at=(cells-(n<cells ? n : cells))/2u;

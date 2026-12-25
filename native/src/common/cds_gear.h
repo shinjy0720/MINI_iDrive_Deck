@@ -15,7 +15,6 @@ typedef bmw::Delegate<bool, const bmw::BasicString<unsigned short>&> GearDelegat
 typedef void (*CdsFn)(bmw::PluginApp*, bmw::BasicString<char>&, unsigned, const GearDelegate&);
 
 static volatile unsigned g_gear = 0;      // 마지막 값(0 = 아직 없음)
-static volatile unsigned g_updates = 0;   // 받은 횟수
 static bool g_started = false;
 
 // {"gear":5} 같은 글에서 마지막 ':' 뒤 숫자. 없으면 -1
@@ -33,7 +32,7 @@ static int lastNumber(const unsigned short* p) {
 static bool onGear(void*, const bmw::BasicString<unsigned short>& v) {
     const unsigned short* text = *reinterpret_cast<const unsigned short* const*>(&v);   // BasicString 첫 칸 = 글 버퍼
     const int x = lastNumber(text);
-    if (x >= 0 && x <= 255) { g_gear = static_cast<unsigned>(x); ++g_updates; }
+    if (x >= 0 && x <= 255) g_gear = static_cast<unsigned>(x);
     return true;
 }
 static void* frameworkSym(const char* name) {

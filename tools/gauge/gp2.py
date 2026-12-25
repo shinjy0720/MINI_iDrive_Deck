@@ -294,28 +294,19 @@ def boost_layout(app, main, settings_action):
     for m in models:              # 없앤 그림(원형 칸·모양 표시)을 가리키던 모델은 투명으로
         if m.get("imageId") and int(m.get("imageId")) in DROP_IMAGES:
             m.set("imageId", "57000")
-    # 숫자 칸(그림): 칸 i → 1400+i*10+k(글자 0~4) / +5 단위. 오른쪽 맞춤(빈 앞칸은 투명)
+    # 숫자 칸(그림): 칸 i → 1400+i*10+k(글자·단위 6칸, 빈 칸은 투명), 가운데 1480~1489
     nid = 1700
     def model(mid):
         assert str(mid) not in have, "model id 충돌: %s" % mid
         ET.SubElement(models, "imageIdModel", id=str(mid), imageId="57000")
         have.add(str(mid))
-    block = SMALL["p"] * 5 + 2 + 46
+    # 양쪽 칸(12/26 한 줄 배치): 칸 왼쪽 끝부터 숫자, 바로 뒤 칸에 단위 — 칸 6개, 그림 폭 46(겹치는 곳은 투명)
     for i in range(8):
         top = B_ROW_TOP[i % 4] + ROW_NUM_DY
-        x0 = B_LEFT_X if i < 4 else B_RIGHT_R - block
-        if i >= 4:   # 오른쪽 칸도 칸 왼쪽 끝부터 숫자, 바로 뒤에 단위
-            x0 = B_RIGHT_R - B_COL_W
-        if True:   # 왼쪽부터 숫자, 바로 뒤 칸에 단위(칸 6개, 그림 폭 46 — 겹치는 곳은 투명)
-            for k in range(6):
-                model(CELL_MODEL + i * 10 + k)
-                _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, 46, SMALL["h"]); nid += 1
-            continue
-        for k in range(5):
+        x0 = B_LEFT_X if i < 4 else rx
+        for k in range(6):
             model(CELL_MODEL + i * 10 + k)
-            _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, SMALL["w"], SMALL["h"]); nid += 1
-        model(CELL_MODEL + i * 10 + 5)
-        _img(comps, nid, CELL_MODEL + i * 10 + 5, x0 + 5 * SMALL["p"] + 2, top, 46, 36); nid += 1
+            _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, 46, SMALL["h"]); nid += 1
     cx = hx + hw // 2
     for k in range(9):
         five = k < 5
@@ -325,9 +316,7 @@ def boost_layout(app, main, settings_action):
         _img(comps, nid, CELL_MODEL + 80 + k, x, hy + 66, BIG["w"], BIG["h"]); nid += 1
     model(CELL_MODEL + 89)
     _img(comps, nid, CELL_MODEL + 89, hx, hy + 170, hw, 26); nid += 1
-    # 상태 줄(가운데 칸 아래): 표시 그림(208, 모델 68) + 글자(218, 모델 119)
-    # 글자가 길어(정상 — 모든 값이 범위 안) 왼쪽·오른쪽 칸 사이 전체(460~870)를 씀
-    # 12/26: 표시+글자 한 그림(가운데 맞춤) — 팔각 가운데(662) 기준. 글자 칸(218)은 비워 둠(프로그램이 빈 글자)
+    # 상태 줄(가운데 칸 아래): 표시+글자 한 그림(208, 모델 68, 가운데 맞춤 — 팔각 가운데 기준). 글자 칸(218)은 안 씀(빈 글자)
     _props(_find(comps, 208), x=B_HERO[0] + B_HERO[2] // 2 - STATUS_W // 2, y=hy + 306, w=STATUS_W, h=STATUS_H)
     _props(_find(comps, 218), x=490, y=hy + 306, w=0, h=0)
     # 옵션 메뉴: 게이지 구성 · 설정 (화면 버튼 대신 — 사용자 12/26)
