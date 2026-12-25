@@ -11,5 +11,6 @@ static const unsigned kDigitWarn = 55902u;
 static const unsigned kMarkBase = 57030u;
 static const unsigned kShiftOff = 55914u;
 static const unsigned kShiftOn = 55915u;
+static const unsigned kGearImage = 61500u;   // GP2(12/26): 가운데 칸 기어 34장(gp2.py S2_GEAR)
 static const unsigned kDefaultTarget = 3u;   // 6,500
 static const unsigned kShiftTargets[] = {5000, 5500, 6000, 6500, 7000};   // 사용자 12/23: 다섯 가지만

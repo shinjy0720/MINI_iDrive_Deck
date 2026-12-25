@@ -16,6 +16,7 @@ MINI GP 한글판 화면 XML 만들기.
 import xml.etree.ElementTree as ET
 
 import gp_art as A
+import gp2
 
 # MINI 에서 값이 안 나오는 신호(선택 목록에서 뺌) — 원작 SIGNAL 이름 그대로
 BOOST_DROP = {"Active ethanol", "STFT bank 2", "LTFT bank 2", "Intercooler coolant", "Outside air", "Fuel level", "Fuel rate"}
@@ -178,6 +179,7 @@ def boost(xml_text):
         main.remove(opts)
     # '속도' 단위 화면 제목(신호 이름 'Speed' 와 글자가 같아 번역표와 따로)
     _state(app, 522).set("text", "속도 단위")
+    gp2.boost_layout(app, main, sid)   # GP2 배치(사용자 12/26 시안)
     return _dump(root)
 
 
@@ -256,6 +258,11 @@ def shift(xml_text):
     ET.SubElement(c, "button", id="342", action="46", text="mph")
     for s in preview:
         states.append(s)
+    gp2.shift_layout(comps)   # GP2 배치(사용자 12/26 시안)
+    ET.SubElement(models, "imageIdModel", id="76", imageId=str(gp2.S2_GEAR))   # GP2: 기어(가운데 칸)
+    for m in models:          # 없앤 그림(시프트 라이트·'RPM' 글자)을 가리키던 모델은 투명으로
+        if m.get("id") in ("55", "65"):
+            m.set("imageId", str(A.SH_LOWER))
     return _dump(root)
 
 
@@ -294,6 +301,7 @@ def launch(xml_text):
     ET.SubElement(cc, "button", id="300", action="60", text="기록 지우기 (최고·최근 3회)")
     ET.SubElement(cc, "button", id="301", action="62", text="취소")
     states.insert(1, conf)
+    gp2.launch_layout(app, comps, app.find("models"))   # GP2 배치(사용자 12/26 시안)
     return _dump(root)
 
 
@@ -322,6 +330,7 @@ def codes(xml_text):
     confirm = _state(app, 102)
     c = confirm.find("components")
     ET.SubElement(c, "button", id="345", action="26", text="취소")
+    gp2.codes_layout(app, comps)   # GP2 배치(사용자 12/26 시안)
     return _dump(root)
 
 

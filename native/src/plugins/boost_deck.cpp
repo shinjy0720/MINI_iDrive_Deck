@@ -62,6 +62,32 @@ const unsigned kTransparent = 57000;
 const unsigned kDialFirst = 57001;
 const unsigned kCircularSteps = 12;
 const unsigned kAlertSignals[] = {BD_COOLANT, BD_OIL_TEMP, BD_OIL};
+// GP2 화면(사용자 12/26 시안): 숫자를 그림으로 — 칸마다 글자칸 5개(오른쪽 맞춤) + 단위 그림, 가운데 칸(9번째)은 큰 숫자를
+// 가운데 맞춤(5칸/4칸 두 벌 중 글자 수 홀짝에 맞는 쪽). 그림 번호는 tools/gauge/gp_art.py(G2_*)와 같아야 함.
+// 글자 그림: 0~9 숫자, 10~19 '숫자.'(점을 앞 숫자에 붙임), 20 '-'. 빈칸 = 투명.
+const unsigned kGlyphSmall = 61000u, kGlyphBig = 61030u;
+const unsigned kUnitSmall = 61060u, kUnitBig = 61080u;
+const unsigned kBarRightFirst = 61100u;   // 오른쪽 칸 막대(오른쪽→왼쪽), 33단계
+const unsigned kNameRightFirst = 61140u;  // 오른쪽 칸 이름(오른쪽 맞춤) + 신호
+const unsigned kStatusOk = 61190u;        // 경고 없을 때 상태 줄 표시(초록 점)
+const unsigned kCellModel = 1400u;        // 칸 i: 1400+i*10+k(글자칸 0~4), +5 단위. 가운데: 1480~1484(5칸) 1485~1488(4칸) 1489 단위
+const unsigned kRowCells = 5;
+const char* const kUnitNames[] = {"", "bar", "psi", "kPa", "deg", "\260C", "\260F", "%", "V", "rpm", "km/h", "mph", "g/s", "L/h"};
+unsigned unitIndex(const char* u) {
+    for (unsigned k=0;k<sizeof kUnitNames/sizeof kUnitNames[0];++k) if (!strcmp(u,kUnitNames[k])) return k;
+    return 0;
+}
+// "102.0" → 글자 그림 번호들(점은 앞 숫자에 붙임). 돌려주는 값 = 글자 수
+unsigned glyphCodes(const char* text, unsigned char* out, unsigned max) {
+    unsigned n=0;
+    for (const char* c=text; *c && n<max; ++c) {
+        if (*c>='0' && *c<='9') {
+            if (c[1]=='.') { out[n++]=static_cast<unsigned char>(10+(*c-'0')); ++c; }
+            else out[n++]=static_cast<unsigned char>(*c-'0');
+        } else if (*c=='-') out[n++]=20;
+    }
+    return n;
+}
 const char* const kSettingLabels[] = {
     "Pressure", "Speed", "Temperature", "Gauge style", "Alert mode",
     "Coolant high", "Oil temp high", "Oil pressure low"
@@ -130,6 +156,8 @@ class BoostDeck : public DECK_BASE {
     void restartCollector();
     char labels_[kBarCount][128];
     unsigned images_[kBarCount], dials_[kBarCount];
+    unsigned cells_[kBarCount][10];   // 마지막으로 보낸 글자칸·단위 그림(같으면 안 보냄)
+    void showCells(unsigned slot, const char* number, const char* unit);
     // What each gauge was last built from; an unchanged gauge needs no formatting.
     struct Shown { bool valid, fresh, circular; unsigned signal, units; double value; };
     Shown shown_[kBarCount];
@@ -139,7 +167,7 @@ public:
               bmw::RHMIInterfaceVersion rhmi, const bmw::Bundle& cfg, const bmw::Bundle& res)
         : DECK_BASE(d,name,maj,mn,rhmi,cfg,res), fd_(-1), poll_generation_(0),
           received_(0), refreshed_(0), collector_(-1), stopping_(false), gauges_visible_(false),
-          tone_(-1), last_tone_(0), alert_mask_(0),
+          tone_(-1), last_tone_(0), alert_mask_(0x80000000u),
           retry_at_(0), diesel_(false), most_(false), editing_(kBarCount) {
         resetDisplay();
     }
@@ -232,7 +260,7 @@ public:
     }
     void resetDisplay() {
         memset(&frame_,0,sizeof frame_); memset(labels_,0,sizeof labels_);
-        memset(images_,0,sizeof images_); memset(dials_,0,sizeof dials_);
+        memset(images_,0,sizeof images_); memset(dials_,0,sizeof dials_); memset(cells_,0,sizeof cells_);
         memset(shown_,0,sizeof shown_);
         received_=0;
     }
@@ -446,8 +474,9 @@ void BoostDeck::updateAlerts(uint64_t now, uint64_t elapsed) {
             if (*banner) strcat(banner," | ");
             strcat(banner,text[priority[i]]);
         }
+        if (!*banner) strcpy(banner,ko::on() ? "정상 — 모든 값이 범위 안" : "OK — all values in range");
         ko::text(this,119u,banner);
-        updateModel(68u,bmw::ImageID(mask ? 56999u : kTransparent));
+        updateModel(68u,bmw::ImageID(mask ? 56999u : kStatusOk));
         alert_mask_=mask;
     }
     if (chime && !preferences_.choice[BOOST_CHIME] && tone_<0 &&
@@ -591,7 +620,9 @@ void BoostDeck::updateAssignments() {
         const char* caption=kGaugeCaptions[signal][i==kVerticalSlot];
         updateModel(370u+i,bmw::BasicString<char>(caption));
         // 칸 이름은 그림(한글, GP 글씨체)으로: 59000 + 신호*2 (+1 세로 칸)
-        updateModel(390u+i,bmw::ImageID(kKoNameImageFirst+signal*2u+(i==kVerticalSlot ? 1u : 0u)));
+        // GP2: 왼쪽 4칸 = 왼쪽 맞춤(59000+신호*2), 오른쪽 4칸 = 오른쪽 맞춤(61140+신호), 가운데 = 가운데 맞춤(+1)
+        updateModel(390u+i,bmw::ImageID(i==kVerticalSlot ? kKoNameImageFirst+signal*2u+1u :
+                                         i>=4 ? kNameRightFirst+signal : kKoNameImageFirst+signal*2u));
     }
     ko::text(this,360u,diesel_ ? ko::pick("Engine profile: Diesel","엔진 종류: 디젤") : ko::pick("Engine profile: Gasoline","엔진 종류: 가솔린"));
     updateModel(5210u,!diesel_);
@@ -618,11 +649,49 @@ void BoostDeck::assignmentsChanged() {
     updateAssignments();
 }
 
+void BoostDeck::showCells(unsigned slot, const char* number, const char* unit) {
+    unsigned char g[8];
+    const bool big=slot==kVerticalSlot;
+    const unsigned n=glyphCodes(number,g,big ? 5 : kRowCells);
+    const unsigned base=big ? kGlyphBig : kGlyphSmall;
+    unsigned want[10];
+    unsigned models[10], count=0;
+    if (!big && slot<4) {   // 왼쪽 칸(사용자 12/26): 왼쪽부터 숫자, 바로 뒤 칸에 단위 — 오른쪽 칸을 거울로
+        for (unsigned k=0;k<=kRowCells;++k) {
+            want[count]=k<n ? base+g[k] : k==n ? kUnitSmall+unitIndex(unit) : kTransparent;
+            models[count++]=kCellModel+slot*10u+k;
+        }
+    } else if (!big) {   // 오른쪽 칸: 오른쪽 맞춤 5칸 + 단위
+        for (unsigned k=0;k<kRowCells;++k) {
+            const unsigned at=kRowCells-n;   // 앞쪽 빈칸
+            want[count]=k<at ? kTransparent : base+g[k-at];
+            models[count++]=kCellModel+slot*10u+k;
+        }
+        want[count]=kUnitSmall+unitIndex(unit); models[count++]=kCellModel+slot*10u+5u;
+    } else {      // 가운데: 글자 수가 홀수면 5칸 벌, 짝수면 4칸 벌(반 칸 어긋난 자리)에 가운데 맞춤
+        const bool odd=n%2u==1u;
+        const unsigned cells=odd ? 5u : 4u, at=(cells-(n<cells ? n : cells))/2u;
+        for (unsigned k=0;k<9;++k) {
+            const bool five=k<5;
+            const unsigned kk=five ? k : k-5;
+            unsigned img=kTransparent;
+            if (five==odd && kk>=at && kk-at<n) img=base+g[kk-at];
+            want[count]=img; models[count++]=kCellModel+80u+k;
+        }
+        want[count]=kUnitBig+unitIndex(unit); models[count++]=kCellModel+89u;
+    }
+    for (unsigned k=0;k<count;++k) {
+        if (cells_[slot][k]==want[k]) continue;
+        updateModel(models[k],bmw::ImageID(want[k]));
+        cells_[slot][k]=want[k];
+    }
+}
+
 void BoostDeck::refresh() {
     const uint64_t now=bd_mono_ms();
     const uint64_t elapsed=received_ ? now-received_ : static_cast<uint64_t>(BD_STALE_MS);
     updateAlerts(now,elapsed);
-    const bool circular=preferences_.choice[BOOST_STYLE]!=0;
+    const bool circular=false;   // GP2: 막대만(원형 칸 없음)
     // 지금 모양 버튼 빨강 표시(gp_xml 모델 680 막대 / 681 원형, 그림 56301/56302, 투명 57000)
     if (g_shown_style!=(circular ? 1 : 0)) {
         g_shown_style=circular ? 1 : 0;
@@ -646,7 +715,7 @@ void BoostDeck::refresh() {
         char label[128];
         const bool vertical=i==kVerticalSlot;
         const unsigned steps=vertical ? kVerticalSteps : kDialSteps;
-        unsigned image=circular ? kTransparent : vertical ? kVerticalFirst : kBarFirst;
+        unsigned image=circular ? kTransparent : vertical ? kVerticalFirst : i>=4 ? kBarRightFirst : kBarFirst;
         unsigned dial=circular ? kDialFirst : kTransparent;
         if (fresh) {
             const char *unit=bd_unit_selected(signal,units);
@@ -656,6 +725,9 @@ void BoostDeck::refresh() {
                 signal==BD_RPM || signal==BD_RAIL || signal==BD_ETHANOL ? 0 : 1;
             snprintf(label,sizeof label,"%.*f%s%s",decimals,reading,
                      *unit && *unit!='%' ? " " : "",unit);
+            char number[32];
+            snprintf(number,sizeof number,"%.*f",decimals,reading);
+            showCells(i,number,unit);
             const int fill=bd_bar(signal,value);
             if (circular) {
                 const unsigned step=(fill*kCircularSteps+500)/1000;
@@ -666,6 +738,7 @@ void BoostDeck::refresh() {
             }
         } else {
             strcpy(label,"--");
+            showCells(i,"--","");
         }
         if (image!=images_[i]) {
             updateModel(320u+i,bmw::ImageID(image));
