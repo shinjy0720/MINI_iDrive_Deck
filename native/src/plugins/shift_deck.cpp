@@ -8,6 +8,7 @@
 #include "gauge_preferences.h"
 #include "shift_assets.h"
 #include "ko_text.h"
+#include "gear_estimate.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -21,6 +22,7 @@ const char kShiftWorker[]=DECK_DIR("ShiftDeck") "shift-deck-qnx";
 const char kPreferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v3.prefs";       // 5단계(5,000~7,000)
 const char kV2Preferences[]="/var/opt/hmi/data/ID5/ShiftDeck.v2.prefs";     // 예전 21단계(6,000~8,000, 100 단위)
 const unsigned kEaseMs=50;
+const char kGearLearned[]="/var/opt/hmi/data/ID5/ShiftDeck.gears";   // 기어 추정이 배운 단별 비
 }
 
 class ShiftDeck : public DECK_BASE {
@@ -36,6 +38,9 @@ class ShiftDeck : public DECK_BASE {
     uint64_t gear_read_ms_;
     unsigned gear_raw_, gear_sm_;
     uint64_t gear_seen_ms_;
+    gear_estimate est_;      // HUD 없을 때: RPM·속도로 단 추정
+    unsigned est_gear_;
+    uint64_t est_saved_ms_;
     unsigned gear_seq_;
     // CarPlay HUD Wide View 의 HMI 쪽이 MOST 에서 읽어 쓰는 파일: "drv1 <seq> <mode> <rpm> <gear> <S/M>"
     // gear = 05/00 228 그대로(1 N, 2 R, 3 P, 4+n 전진 n단), S/M = 1 S, 2 M. 없거나 2초 넘게 안 바뀌면 '-'.
@@ -67,7 +72,8 @@ class ShiftDeck : public DECK_BASE {
     }
     // 그림 번호: 0 '-', 1 N, 2 R, 3 P, 4~13 1~10단, 14~23 S1~10, 24~33 M1~10 (gp2.py S2_GEAR)
     unsigned gearImage(uint64_t now) const {
-        if (!gear_seen_ms_ || now - gear_seen_ms_ > 2000) return kGearImage;
+        if (!gear_seen_ms_ || now - gear_seen_ms_ > 2000)   // HUD 파일 없음 → 추정 단(숫자만, P/R/N·S/M 없음)
+            return est_gear_ >= 1 && est_gear_ <= 10 ? kGearImage + 3 + est_gear_ : kGearImage;
         const unsigned g = gear_raw_;
         if (g >= 1 && g <= 3) return kGearImage + g;
         if (g >= 5 && g <= 14) return kGearImage + 4 + (g - 5) + (gear_sm_ == 1 ? 10 : gear_sm_ == 2 ? 20 : 0);
@@ -95,7 +101,20 @@ class ShiftDeck : public DECK_BASE {
         reap();
         if (child_>0) kill(child_,SIGTERM);
     }
+    void loadLearned() {
+        char b[512]; FILE* f=fopen(kGearLearned,"rb");
+        if (!f) return;
+        size_t n=fread(b,1,sizeof b-1,f); fclose(f); b[n]=0;
+        ge_parse(&est_,b);
+    }
+    void saveLearned(uint64_t now,bool force) {
+        if (!est_.dirty || (!force && est_saved_ms_ && now-est_saved_ms_<30000)) return;
+        char b[512]; int n=ge_format(&est_,b,sizeof b);
+        if (n>0 && savePersistentBytes(kGearLearned,reinterpret_cast<const unsigned char*>(b),static_cast<size_t>(n))) est_.dirty=0;
+        est_saved_ms_=now;
+    }
     void shutdown() {
+        saveLearned(bd_mono_ms(),true);
         visible_=false;
         ++generation_;
         stopChild();
@@ -211,8 +230,10 @@ public:
         : DECK_BASE(d,name,maj,min,version,cfg,res),socket_(-1),child_(-1),generation_(0),
           visible_(false),target_(kDefaultTarget),retry_at_(0),bar_(0),lights_(0),
           gear_shown_(0xffffffffu),gear_read_ms_(0),gear_raw_(0),gear_sm_(0),gear_seen_ms_(0),gear_seq_(0),
-          rpm_(-2),kph_(-2),shift_(false),metric_(false) {
+          est_gear_(0),est_saved_ms_(0),rpm_(-2),kph_(-2),shift_(false),metric_(false) {
         memset(&frame_,0,sizeof frame_);
+        ge_init(&est_);
+        loadLearned();
         forgetDigits();
         rpm_from_=0;
         rpm_started_=0;
@@ -305,9 +326,11 @@ public:
                     rpm_started_=continuous ? now : 0;
                 }
                 frame_=next;
+                est_gear_=ge_feed(&est_,next.sampled_ms,next.rpm,next.kph);
             }
         }
         draw(now);
+        saveLearned(now,false);
         if (visible_ || child_>0) postPoll();
         return true;
     }
