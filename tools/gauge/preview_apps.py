@@ -109,8 +109,8 @@ def boost_over(names, slots):
     for i, (sig, num, unit, f) in enumerate(slots):
         o[str(390 + i)] = 59000 + sig * 2 + 1 if i == 8 else (61140 + sig if i >= 4 else 59000 + sig * 2)
         g = glyphs(num)
-        if i < 4:
-            o[str(320 + i)] = 55000 + round(f * 32)
+        if i < 8:
+            o[str(320 + i)] = (55000 if i < 4 else 61100) + round(f * 32)
             for k in range(6):
                 o[str(1400 + i * 10 + k)] = 61000 + g[k] if k < len(g) else (61060 + UNITS.index(unit) if k == len(g) else 57000)
         elif i < 8:
@@ -218,7 +218,7 @@ def main():
     sts = pkg.entry_states()
     # 신호 번호(boost_signals.def): 0 부스트 1 공연비 2 점화 3 흡기 4 변속기 5 레일 6 유압 7 냉각수 9 오일온도
     boost = boost_over(None, [(9, "102.0", "°C", .68), (7, "94.0", "°C", .6), (4, "88.0", "°C", .52), (3, "34.0", "°C", .24),
-                              (6, "4.2", "bar", .55), (5, "210", "bar", .6), (2, "12.5", "deg", .45), (1, "14.7", "", .5),
+                              (2, "25.0", "deg", .65), (10, "14.14", "V", .7), (9, "102.4", "°C", .6), (13, "100.0", "%", 1.0),
                               (0, "1.24", "bar", .7)])
     names = ["boost", "shift", "launch", "codes"]
     sys.path.insert(0, str(Path(__file__).parent))

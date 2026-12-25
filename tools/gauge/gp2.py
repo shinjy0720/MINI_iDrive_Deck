@@ -302,7 +302,9 @@ def boost_layout(app, main, settings_action):
     for i in range(8):
         top = B_ROW_TOP[i % 4] + 26
         x0 = B_LEFT_X if i < 4 else B_RIGHT_R - block
-        if i < 4:   # 왼쪽 칸: 왼쪽부터 숫자, 바로 뒤 칸에 단위(칸 6개, 그림 폭 46 — 겹치는 곳은 투명)
+        if i >= 4:   # 오른쪽 칸도 왼쪽 칸처럼(사용자 12/26 "원래 좌측정렬"): 왼쪽부터 숫자, 바로 뒤에 단위 — 시작점은 4자리+°C 가 칸 끝에 닿게
+            x0 = B_RIGHT_R - (SMALL["p"] * 4 + 3 + 17) - 4
+        if True:   # 왼쪽부터 숫자, 바로 뒤 칸에 단위(칸 6개, 그림 폭 46 — 겹치는 곳은 투명)
             for k in range(6):
                 model(CELL_MODEL + i * 10 + k)
                 _img(comps, nid, CELL_MODEL + i * 10 + k, x0 + k * SMALL["p"], top, 46, SMALL["h"]); nid += 1

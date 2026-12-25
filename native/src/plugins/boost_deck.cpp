@@ -662,7 +662,7 @@ void BoostDeck::showCells(unsigned slot, const char* number, const char* unit) {
     const unsigned base=big ? kGlyphBig : kGlyphSmall;
     unsigned want[10];
     unsigned models[10], count=0;
-    if (!big && slot<4) {   // 왼쪽 칸(사용자 12/26): 왼쪽부터 숫자, 바로 뒤 칸에 단위 — 오른쪽 칸을 거울로
+    if (!big) {   // 왼쪽·오른쪽 칸 모두(사용자 12/26): 왼쪽부터 숫자, 바로 뒤 칸에 단위
         for (unsigned k=0;k<=kRowCells;++k) {
             want[count]=k<n ? base+g[k] : k==n ? kUnitSmall+unitIndex(unit) : kTransparent;
             models[count++]=kCellModel+slot*10u+k;
