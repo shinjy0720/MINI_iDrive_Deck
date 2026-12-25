@@ -301,7 +301,9 @@ def boost_layout(app, main, settings_action):
     block = SMALL["p"] * 5 + 2 + 46
     for i in range(8):
         top = B_ROW_TOP[i % 4] + 26
-        x0 = B_LEFT_X if i < 4 else B_RIGHT_R - block
+        # 오른쪽 칸(사용자 12/26 "좀 더 끝쪽으로"): 단위 자리를 kPa(30px) 폭 끝 = 칸 끝으로 — 13px 오른쪽.
+        # km/h·mph·rpm(33~42px)은 보통 가운데 칸에 쓰고, 오른쪽 칸에 넣으면 끝이 조금 넘침
+        x0 = B_LEFT_X if i < 4 else B_RIGHT_R - (SMALL["p"] * 5 + 2 + 3 + 30)
         if i < 4:   # 왼쪽 칸: 왼쪽부터 숫자, 바로 뒤 칸에 단위(칸 6개, 그림 폭 46 — 겹치는 곳은 투명)
             for k in range(6):
                 model(CELL_MODEL + i * 10 + k)
