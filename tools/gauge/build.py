@@ -145,8 +145,10 @@ def merge_images(target: Path, overlay: Path, app: str = ""):
 
 # 설치 때 차에 없을 때만 쓰는 기본값(형식은 원작 gauge_preferences.h / boost_preferences.h / boost_deck.cpp)
 def mini_defaults():
-    # BoostDeck.prefs: 'G',2,0, 압력 bar(1), 속도 km/h(1), 온도 °C(1), 막대(0), 화면+알림음(0), 경고 3개 끔
-    boost_prefs = bytes([ord("G"), 2, 0, 1, 1, 1, 0, 0, 0, 0, 0])
+    # BoostDeck.prefs: 'G',2,0, 압력 bar(1), 속도 km/h(1), 온도 °C(1), 막대(0), 화면+알림음(0),
+    # 경고(사용자 12/26 '기본으로 켜 두기'): 냉각수 4 = 235°F ≈ 112.8°C, 엔진 오일 온도 9 = 260°F ≈ 126.7°C(목록의 가장 높은 값),
+    # 유압 2 = 10 psi ≈ 0.69 bar (boost_preferences.h boostAlertThreshold: 온도 220°F+5°F×(n-1), 유압 n×5 psi)
+    boost_prefs = bytes([ord("G"), 2, 0, 1, 1, 1, 0, 0, 4, 9, 2])
     # BoostDeck.signals: 'B',2,가솔린(0), 가솔린 9칸, 디젤 9칸(원작 기본).
     # 칸 순서: 0 위1, 1 아래1, 2 위2, 3 아래2, … 8 세로. 위: 터보 부스트·공기 연료 비율·점화시기·엔진 오일 온도,
     # 아래: 흡기 온도·냉각수 온도·배터리 전압·엔진 사용률, 세로: RPM

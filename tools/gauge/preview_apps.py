@@ -130,7 +130,7 @@ def boost_over(names, slots):
                 o[str(1480 + k)] = 61030 + g[kk - at] if (five == odd and at <= kk < at + len(g)) else 57000
             o["1489"] = 61080 + UNITS.index(unit)
     o["68"] = 61190
-    o["119"] = "정상"
+    o["119"] = "정상"   # 경고 꺼짐이면 '경고 꺼짐' + 61191
     return o
 
 

@@ -190,6 +190,7 @@ def boost_art(names, png):
         out[59000 + sig * 2 + 1] = png(name_img(wide, 352, 26, 18, "c", RED, spacing=2, bold=KBK), 8)
     out[56999] = png(status_mark(RED))
     out[G2_STATUS_OK] = png(status_mark((57, 208, 122, 255)))
+    out[G2_STATUS_OK + 1] = png(status_mark((140, 146, 156, 255)))   # 경고 꺼짐
     return out
 
 
