@@ -480,8 +480,9 @@ void BoostDeck::updateAlerts(uint64_t now, uint64_t elapsed) {
             strcat(banner,text[priority[i]]);
         }
         if (!*banner) strcpy(banner,all_off ? (ko::on() ? "경고 꺼짐" : "Alerts off") : (ko::on() ? "정상 — 모든 값이 범위 안" : "OK — all values in range"));
-        ko::text(this,119u,banner);
-        updateModel(68u,bmw::ImageID(mask ? 56999u : all_off ? kStatusOff : kStatusOk));
+        // 12/26: 글자는 그림(가운데 맞춤, 61190 정상 / 61191 꺼짐 / 61191+mask 경고)으로 — 글자 칸은 비움(banner 는 영어판용으로 남김)
+        ko::text(this,119u,ko::on() ? "" : banner);
+        updateModel(68u,bmw::ImageID(mask ? kStatusOff+(mask&7u) : all_off ? kStatusOff : kStatusOk));
         alert_mask_=state;
     }
     if (chime && !preferences_.choice[BOOST_CHIME] && tone_<0 &&
