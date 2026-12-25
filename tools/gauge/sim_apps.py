@@ -45,7 +45,12 @@ def main():
         L=dict(BG=A.L_BG, STATUS=A.L_STATUS, BAR=A.L_BAR, BAR_STEPS=A.L_BAR_STEPS, BIG=gp2.L2_BIG, GOLD=gp2.L2_GOLD,
                SMALL=gp2.L2_SMALL, GOLD_SMALL=gp2.L2_GOLD_SMALL, SPEED=gp2.L2_SPEED),
         REMAP=[{str(k): v for k, v in r.items()} for r in M.REMAP])
-    data = dict(states=states, models=models, maps={k: {str(a): b for a, b in v.items()} for k, v in maps.items()},
+    import re
+    root = Path(__file__).resolve().parents[2]
+    sdef = [[float(lo), float(hi), t] for lo, hi, t in
+            re.findall(r'SIGNAL\(\w+, "[^"]*", ([-\d.]+), ([-\d.]+), (\w+),', (root / "native/src/common/boost_signals.def").read_text())]
+    knames = [w for w, _ in re.findall(r'\{"([^"]+)", "([^"]+)"\}', (root / "native/src/common/ko_names.h").read_text())][:len(sdef)]
+    data = dict(sdef=sdef, knames=knames, states=states, models=models, maps={k: {str(a): b for a, b in v.items()} for k, v in maps.items()},
                 imgs=imgs, C=const, tag=tag)
     html = TEMPLATE.replace("/*DATA*/", json.dumps(data, separators=(",", ":"), ensure_ascii=False))
     out.write_text(html, encoding="utf-8")
@@ -71,21 +76,29 @@ canvas{width:100%;height:100%;display:block;cursor:pointer;touch-action:manipula
 .ctl button{background:var(--red);color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
 input[type=range]{width:160px;accent-color:var(--red)}
 select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+#opt{position:absolute;right:0;top:0;bottom:0;width:42%;background:rgba(18,19,23,.97);border-left:2px solid #d61e26;display:none;flex-direction:column;z-index:5}
+#opt.on{display:flex}.ohead{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid #2c2f36;font-size:15px}
+.ohead span{flex:1;font-weight:700}.ohead button{background:none;border:0;color:#eceef2;font-size:18px;padding:2px 8px;cursor:pointer}
+#olist{overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+.orow{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid #24262c;font-size:14px;cursor:pointer;gap:10px}
+.orow:active,.orow:hover{background:#2a1418}.orow .v{color:#ff5a64;white-space:nowrap}.orow.sel{background:#d61e26;color:#fff}.orow.sel .v{color:#fff}
+.osec{padding:6px 12px;color:#9aa0aa;font-size:12px;background:#15161a}
 .note{color:var(--sub);font-size:12.5px;line-height:1.6;margin-top:10px}
 </style></head><body><div class="wrap">
 <h1>MINI iDrive 게이지 시뮬레이터 <span id="tag" style="color:var(--sub);font-size:14px"></span></h1>
 <p class="lead">실제 릴리스의 그림과 화면 배치(XML)를 그대로 씁니다. 화면 속 탭·버튼을 눌러 보세요.</p>
 <div class="bar"><span class="lbl">iDrive 바탕(흉내)</span><div class="grp" id="themes"><button data-t="teal" class="on">화이트(청록)</button><button data-t="black">블랙</button></div></div>
-<div class="screen" style="position:relative"><canvas id="c" width="1280" height="480"></canvas><div id="toast" style="position:absolute;left:50%;bottom:8%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none"></div></div>
+<div class="screen" style="position:relative"><canvas id="c" width="1280" height="480"></canvas><div id="opt"><div class="ohead"><button id="oback">‹</button><span id="otitle">옵션</span><button id="oclose">✕</button></div><div id="olist"></div></div><div id="toast" style="position:absolute;left:50%;bottom:8%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none"></div></div>
 <div class="bar">
  <div class="ctl"><button id="drive">주행 시연</button></div>
  <div class="ctl">RPM <input id="rpm" type="range" min="700" max="7200" value="2350"><b id="rpmv">2350</b></div>
  <div class="ctl">속도 <input id="spd" type="range" min="0" max="220" value="62"><b id="spdv">62</b> km/h</div>
  <div class="ctl">기어 <select id="gear"><option value="auto">자동</option><option value="3">P</option><option value="2">R</option><option value="1">N</option><option value="S">S 모드</option><option value="M">M 모드</option><option value="0">HUD 미설치(iDrive 차량 정보로 단수만)</option></select></div>
- <div class="ctl">경고 <select id="alert"><option value="on">켬(기본)</option><option value="off">모두 끔</option><option value="hot">냉각수 높음 흉내</option></select></div>
+ <div class="ctl">경고 시연 <select id="alert"><option value="on">보통</option><option value="hot">냉각수 뜨거움(115 °C)</option><option value="lowp">유압 낮음(0.4 bar)</option></select></div>
+ <div class="ctl"><button id="optbtn">옵션 ☰ (실시간 게이지)</button></div>
 </div>
 <p class="note">· 게이지 4종이 <b>MINI APPS</b> 한 앱에 모였습니다. 왼쪽 탭(빨강 = 지금 화면)으로 전환합니다.
- · 실시간 게이지의 '게이지 구성'·'설정'은 iDrive 옵션 메뉴에 있습니다(이 시뮬레이터에는 없음).
+ · 실시간 게이지의 '게이지 구성'·'설정'은 iDrive 옵션 메뉴(컨트롤러 옵션 버튼)에 있습니다 — 여기서는 '옵션 ☰' 버튼으로 엽니다.
  · 변속 게이지의 기어: HUD Wide View 있으면 P·R·N·S·M 까지, 없으면 iDrive 차량 정보에서 P·R·N·단수(S/M 표시 없음).
  · 경고(정상 판단)는 냉각수 온도·엔진 오일 온도·유압 세 가지만 봅니다.</p>
 </div>
@@ -105,27 +118,39 @@ function set(dk,own,v){val[M(dk,own)]=typeof v==='number'?R(dk,v):v}
 const st={rpm:2350,spd:62,drive:false,t:0,gear:'auto',alert:'on',
  target:3,mode:2,lt:{state:'ready',run:false,start:0,time:0,best:null,recs:[],newBest:false},
  ec:{state:'idle',page:0,codes:[],msg:"'엔진 코드 읽기'를 누르세요"}};
-const SIG={boost:0,afr:1,timing:2,iat:3,trans:4,rail:5,oilp:6,cool:7,oilt:9};
+// 실시간 게이지: 칸 9개(왼 1~4, 오른 1~4, 가운데)와 설정 — 차 기본값(build.py mini_defaults)과 같게
+st.slots=[9,7,4,3,6,5,2,1,0];
+st.pref={press:1,speed:1,temp:1,chime:0,cool:4,oilt:9,oilp:2};
 const UNITS=["","bar","psi","kPa","deg","°C","°F","%","V","rpm","km/h","mph","g/s","L/h"];
+const SD=D.sdef,KN=D.knames;
 function glyphs(t){const o=[];for(let i=0;i<t.length;i++){const ch=t[i];if(ch>='0'&&ch<='9'){if(t[i+1]==='.'){o.push(10+ +ch);i++}else o.push(+ch)}else if(ch==='-')o.push(20)}return o}
-function slots(){const r=st.rpm,w=Math.sin(st.t/9),load=Math.min(100,15+(r-700)/65);
- const hot=st.alert==='hot';
- return [[SIG.oilt,(96+w*.5+(hot?0:0)).toFixed(1),'°C',(96-40)/110],
-  [SIG.cool,(hot?115:92+w).toFixed(1),'°C',(hot?115:92)/130],
-  [SIG.trans,(82).toFixed(1),'°C',82/150],
-  [SIG.iat,(34+w).toFixed(1),'°C',(54)/120],
-  [SIG.oilp,(1+r/2200).toFixed(1),'bar',(1+r/2200)/8],
-  [SIG.rail,(60+r/80).toFixed(0),'bar',(60+r/80)/250],
-  [SIG.timing,(12+(r-2000)/400).toFixed(1),'deg',(32+(r-2000)/400)/70],
-  [SIG.afr,(14.7-Math.max(0,(r-3500)/2000)*2).toFixed(1),'',(5.7-Math.max(0,(r-3500)/2000)*2)/10],
-  [SIG.boost,Math.max(-0.6,(r-1800)/2600*1.2).toFixed(2),'bar',Math.max(0,(r-1800)/2600*1.2)/2.4]]}
+const isP=t=>t.startsWith('PRESSURE');
+// 신호별 시연 값(차가 주는 단위 그대로: 압력 psi/bar/kPa, 온도 °C, 속도 km/h)
+function raw(i){const r=st.rpm,v=st.spd,w=Math.sin(st.t/9),load=Math.max(8,Math.min(100,(r-700)/60));
+ const hot=st.alert==='hot',lowp=st.alert==='lowp';
+ switch(i){case 0:return Math.max(-8,(r-1800)/2600*17);case 1:return 14.7-Math.max(0,(r-3500)/2000)*2;case 2:return 12+(r-2000)/400;
+ case 3:return 34+w;case 4:return 82;case 5:return 60+r/80;case 6:return lowp?0.4:1+r/2200;case 7:return hot?115:92+w;case 8:return 0;
+ case 9:return 102+w*.5;case 10:return 14.1+w*.05;case 11:return r;case 12:return v;case 13:return load;case 14:return 35+load*1.6;
+ case 15:return 3+r/40;case 16:return load*.9;case 17:return 101.3;case 18:return 9;case 19:return r/400;case 20:return 62;case 21:return load*.9;
+ case 22:return 12+(r-2000)/400;case 23:return load*1.2;case 24:return 1.6*w;case 25:return -2.3;case 26:return 1.2*w;case 27:return -1.8;
+ case 28:return 1-Math.max(0,(r-4000)/12000);case 29:return 520+r/12;case 30:return load*.88;case 31:return 38+w}return 0}
+function shown(i,x){const t=SD[i][2],P=st.pref;
+ if(isP(t)){const bar=t==='PRESSURE_PSI'?x/14.5037738:t==='PRESSURE_KPA'?x/100:x;return P.press==2?[bar*100,'kPa']:P.press==1?[bar,'bar']:[bar*14.5037738,'psi']}
+ if(t==='TEMPERATURE')return P.temp?[x,'°C']:[x*1.8+32,'°F'];if(t==='SPEED')return P.speed?[x,'km/h']:[x/1.609344,'mph'];
+ return [x,{DEGREES:'deg',PERCENT:'%',VOLTS:'V',RPM:'rpm',MASS_FLOW:'g/s',FUEL_FLOW:'L/h'}[t]||'']}
+function fmt(i,x){let [v,u]=shown(i,x);if(i==0&&Math.abs(v)<.05)v=0;const dec=i==10||i==28?2:(i==11||i==5||i==8)?0:1;return [v.toFixed(dec),u]}
+function slots(){return st.slots.map(sig=>{const x=raw(sig),[num,unit]=fmt(sig,x);return [sig,num,unit,(x-SD[sig][0])/(SD[sig][1]-SD[sig][0])]})}
+// 경고 기준(boost_preferences.h): 냉각수·오일 온도 (220+5(n-1)-32)/1.8 °C, 유압 n×5 psi(600 rpm 이상)
+const tThr=n=>(220+5*(n-1)-32)/1.8,pThr=n=>n*5/14.5037738;
+function alertMask(){const P=st.pref;let m=0;if(P.cool&&raw(7)>tThr(P.cool))m|=1;if(P.oilt&&raw(9)>tThr(P.oilt))m|=2;if(P.oilp&&st.rpm>=600&&raw(6)<pThr(P.oilp))m|=4;return m}
 function boost(){slots().forEach(([sig,num,unit,f],i)=>{f=Math.max(0,Math.min(1,f));const gg=glyphs(num);
  set(0,390+i,i==8?59000+sig*2+1:(i>=4?61140+sig:59000+sig*2));
  if(i<4){set(0,320+i,55000+Math.round(f*32));for(let k=0;k<6;k++)set(0,1400+i*10+k,k<gg.length?61000+gg[k]:(k==gg.length?61060+UNITS.indexOf(unit):57000))}
  else if(i<8){set(0,320+i,61100+Math.round(f*32));const at=5-gg.length;for(let k=0;k<5;k++)set(0,1400+i*10+k,k<at?57000:61000+gg[k-at]);set(0,1400+i*10+5,61060+UNITS.indexOf(unit))}
  else{set(0,328,58000+Math.round(f*20));const odd=gg.length%2==1,cells=odd?5:4,at=Math.floor((cells-gg.length)/2);
   for(let k=0;k<9;k++){const five=k<5,kk=five?k:k-5;set(0,1480+k,(five==odd&&kk>=at&&kk<at+gg.length)?61030+gg[kk-at]:57000)}set(0,1489,61080+UNITS.indexOf(unit))}});
- if(st.alert==='off'){set(0,68,61191);set(0,119,'경고 꺼짐')}else if(st.alert==='hot'){set(0,68,56999);set(0,119,'냉각수 온도 높음')}else{set(0,68,61190);set(0,119,'정상 — 모든 값이 범위 안')}}
+ const P=st.pref,off=!P.cool&&!P.oilt&&!P.oilp,m=alertMask();
+ set(0,68,m?61191+m:off?61191:61190);set(0,119,'')}
 function shift(){const S=D.C.SH,tg=S.TARGETS[st.target],sh=st.rpm>=tg;
  const bars=Math.min(S.STEPS,Math.floor((st.rpm*S.STEPS+4000)/8000));set(1,54,(sh?S.ALERT:S.SWEEP)+bars);
  const disp=Math.round(st.rpm/10)*10;let t=String(disp),off=Math.floor((4-t.length)/2);
@@ -185,6 +210,28 @@ rpm.oninput=()=>{st.rpm=+rpm.value;document.getElementById('rpmv').textContent=s
 spd.oninput=()=>{st.spd=+spd.value;document.getElementById('spdv').textContent=st.spd};
 document.getElementById('gear').onchange=e=>st.gear=e.target.value;
 document.getElementById('alert').onchange=e=>st.alert=e.target.value;
+// ---------- 옵션 메뉴(실시간 게이지): 게이지 구성 · 설정 — 차의 옵션 메뉴와 같은 항목
+const OPT=document.getElementById('opt'),OL=document.getElementById('olist'),OT=document.getElementById('otitle');let ostack=[];
+const SLOTN=['왼쪽 1','왼쪽 2','왼쪽 3','왼쪽 4','오른쪽 1','오른쪽 2','오른쪽 3','오른쪽 4','가운데(큰 칸)'];
+function tVal(n){if(!n)return'끔';const c=tThr(n);return st.pref.temp?c.toFixed(1)+' °C':Math.round(c*1.8+32)+' °F'}
+function pVal(n){if(!n)return'끔';const b=pThr(n);return st.pref.press==1?b.toFixed(2)+' bar':st.pref.press==2?Math.round(b*100)+' kPa':Math.round(n*5)+' psi'}
+const SET=[
+ ['압력 단위','press',['psi','bar','kPa']],['속도 단위','speed',['mph','km/h']],['온도 단위','temp',['°F','°C']],
+ ['경고 방식','chime',['화면 + 알림음','화면만']],
+ ['냉각수 온도 높음 경고','cool',null,10,tVal],['엔진 오일 온도 높음 경고','oilt',null,10,tVal],['유압 낮음 경고','oilp',null,6,pVal]];
+function row(txt,val,on,sel){const d=document.createElement('div');d.className='orow'+(sel?' sel':'');d.innerHTML='<span></span><span class="v"></span>';d.children[0].textContent=txt;d.children[1].textContent=val||'';d.onclick=on;OL.appendChild(d)}
+function sec(t){const d=document.createElement('div');d.className='osec';d.textContent=t;OL.appendChild(d)}
+function show(v){OL.innerHTML='';OL.scrollTop=0;const top=ostack.length<=1;document.getElementById('oback').style.visibility=top?'hidden':'visible';
+ if(v.k==='root'){OT.textContent='실시간 게이지 옵션';row('게이지 구성','›',()=>go({k:'slots'}));row('설정','›',()=>go({k:'set'}))}
+ else if(v.k==='slots'){OT.textContent='게이지 구성';sec('칸을 고르면 보여 줄 항목을 바꿉니다');st.slots.forEach((g,i)=>row(SLOTN[i],KN[g],()=>go({k:'pick',i})))}
+ else if(v.k==='pick'){OT.textContent=SLOTN[v.i]+' 항목';KN.forEach((n,g)=>row(n,'',()=>{st.slots[v.i]=g;toast(SLOTN[v.i]+' → '+n);back()},st.slots[v.i]===g))}
+ else if(v.k==='set'){OT.textContent='설정';SET.forEach((s,i)=>{const c=st.pref[s[1]];row(s[0],s[2]?s[2][c]:s[4](c),()=>go({k:'choose',i}))})}
+ else if(v.k==='choose'){const s=SET[v.i];OT.textContent=s[0];const n=s[2]?s[2].length:s[3];
+  for(let c=0;c<n;c++)row(s[2]?s[2][c]:s[4](c),'',()=>{st.pref[s[1]]=c;back()},st.pref[s[1]]===c)}}
+function go(v){ostack.push(v);show(v)}function back(){if(ostack.length>1)ostack.pop();show(ostack[ostack.length-1])}
+function openOpt(){deck=0;ostack=[];go({k:'root'});OPT.classList.add('on')}
+document.getElementById('optbtn').onclick=openOpt;document.getElementById('oback').onclick=back;
+document.getElementById('oclose').onclick=()=>OPT.classList.remove('on');
 document.getElementById('drive').onclick=()=>{st.drive=!st.drive;document.getElementById('drive').textContent=st.drive?'멈춤':'주행 시연';
  if(st.drive){st.spd=st.mode==3?100:0;st.vf=null;st.lt.state='ready';st.lt.time=0}};
 let last=performance.now();
