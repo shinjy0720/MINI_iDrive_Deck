@@ -159,6 +159,39 @@ def status_mark(color):
     return _down(im)
 
 
+# 상태 줄(사용자 12/26 "정상 > 중앙에 위치"): iDrive 글자는 왼쪽 맞춤만 돼서, 표시+글자를 한 그림으로 그려 가운데 맞춤.
+# 그림 번호: 61190 정상, 61191 경고 꺼짐, 61191+mask(1~7) 경고(비트 0 냉각수·1 오일 온도·2 유압, 글 순서 유압·냉각수·오일 — boost_deck.cpp 와 같음)
+STATUS_W, STATUS_H = 404, 34
+STATUS_ALERTS = ["냉각수 온도 높음", "엔진 오일 온도 높음", "유압 낮음"]
+STATUS_PRIORITY = [2, 0, 1]
+KR_REG = "/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc"
+
+
+def status_text(mask):
+    return " | ".join(STATUS_ALERTS[i] for i in STATUS_PRIORITY if mask & (1 << i))
+
+
+def status_line(text, mark):
+    """표시(평행사변형) + 글자를 가운데로. 넘치면 글자 크기를 줄임."""
+    import os
+    fp = KR_REG if os.path.exists(KR_REG) else KB
+    size = 24
+    while True:
+        f = _font(fp, size)
+        tw = f.getlength(text) / SS
+        if 16 + 8 + tw <= STATUS_W - 4 or size <= 14:
+            break
+        size -= 1
+    im, d = _canvas(STATUS_W, STATUS_H)
+    total = 16 + 8 + tw
+    x0 = (STATUS_W - total) / 2
+    my = (STATUS_H - 16) / 2 + 1
+    S = SS
+    d.polygon([((x0 + 6) * S, (my + 3) * S), ((x0 + 15) * S, (my + 3) * S), ((x0 + 10) * S, (my + 13) * S), ((x0 + 1) * S, (my + 13) * S)], fill=mark)
+    d.text(((x0 + 24) * S, STATUS_H / 2 * S), text, font=f, fill=INK, anchor="lm")
+    return _down(im)
+
+
 # ------------------------------------------------------------------------------- 실시간 게이지(BoostDeck)
 B_LEFT_X, B_RIGHT_R = 180, 1150       # 왼쪽 칸 시작 x, 오른쪽 칸 끝 x
 B_COL_W = 280
@@ -190,8 +223,10 @@ def boost_art(names, png):
         out[G2_NAME_RIGHT + sig] = png(name_img(wide, B_COL_W, 24, 16, "r", INK), 8)
         out[59000 + sig * 2 + 1] = png(name_img(wide, 352, 26, 18, "c", RED, spacing=2, bold=KBK), 8)
     out[56999] = png(status_mark(RED))
-    out[G2_STATUS_OK] = png(status_mark((57, 208, 122, 255)))
-    out[G2_STATUS_OK + 1] = png(status_mark((140, 146, 156, 255)))   # 경고 꺼짐
+    out[G2_STATUS_OK] = png(status_line("정상 — 모든 값이 범위 안", (57, 208, 122, 255)))
+    out[G2_STATUS_OK + 1] = png(status_line("경고 꺼짐", (140, 146, 156, 255)))
+    for mask in range(1, 8):
+        out[G2_STATUS_OK + 1 + mask] = png(status_line(status_text(mask), RED))
     return out
 
 
@@ -288,8 +323,9 @@ def boost_layout(app, main, settings_action):
     _img(comps, nid, CELL_MODEL + 89, hx, hy + 170, hw, 26); nid += 1
     # 상태 줄(가운데 칸 아래): 표시 그림(208, 모델 68) + 글자(218, 모델 119)
     # 글자가 길어(정상 — 모든 값이 범위 안) 왼쪽·오른쪽 칸 사이 전체(460~870)를 씀
-    _props(_find(comps, 208), x=468, y=hy + 315, w=16, h=16)
-    _props(_find(comps, 218), x=490, y=hy + 306, w=376, h=34)
+    # 12/26: 표시+글자 한 그림(가운데 맞춤) — 팔각 가운데(662) 기준. 글자 칸(218)은 비워 둠(프로그램이 빈 글자)
+    _props(_find(comps, 208), x=B_HERO[0] + B_HERO[2] // 2 - STATUS_W // 2, y=hy + 306, w=STATUS_W, h=STATUS_H)
+    _props(_find(comps, 218), x=490, y=hy + 306, w=0, h=0)
     # 옵션 메뉴: 게이지 구성 · 설정 (화면 버튼 대신 — 사용자 12/26)
     opts = main.find("optionComponents")
     if opts is None:
