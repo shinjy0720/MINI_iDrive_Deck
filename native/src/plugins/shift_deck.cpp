@@ -9,6 +9,7 @@
 #include "shift_assets.h"
 #include "ko_text.h"
 #include "gear_estimate.h"
+#include "cds_gear.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -72,11 +73,13 @@ class ShiftDeck : public DECK_BASE {
     }
     // 그림 번호: 0 '-', 1 N, 2 R, 3 P, 4~13 1~10단, 14~23 S1~10, 24~33 M1~10 (gp2.py S2_GEAR)
     unsigned gearImage(uint64_t now) const {
-        if (!gear_seen_ms_ || now - gear_seen_ms_ > 2000)   // HUD 파일 없음 → 추정 단(숫자만, P/R/N·S/M 없음)
+        const bool hud = gear_seen_ms_ && now - gear_seen_ms_ <= 2000;   // HUD 파일(S/M 까지)
+        // HUD 없음 → iDrive 차량 정보(CDS driving.gear, 같은 수) 직접 → 그것도 없으면 RPM·속도 추정(숫자만)
+        const unsigned g = hud ? gear_raw_ : cdsgear::g_gear;
+        if (!hud && !(g >= 1 && g <= 14))
             return est_gear_ >= 1 && est_gear_ <= 10 ? kGearImage + 3 + est_gear_ : kGearImage;
-        const unsigned g = gear_raw_;
         if (g >= 1 && g <= 3) return kGearImage + g;
-        if (g >= 5 && g <= 14) return kGearImage + 4 + (g - 5) + (gear_sm_ == 1 ? 10 : gear_sm_ == 2 ? 20 : 0);
+        if (g >= 5 && g <= 14) return kGearImage + 4 + (g - 5) + (hud ? (gear_sm_ == 1 ? 10 : gear_sm_ == 2 ? 20 : 0) : 0);
         return kGearImage;
     }
     int rpm_,kph_;
@@ -306,6 +309,11 @@ public:
         if (generation!=generation_ || socket_<0) return true;
         reap();
         uint64_t now=bd_mono_ms();
+#ifdef MINIAPPS
+        cdsgear::start(host_);   // 기어: iDrive 차량 정보 구독(한 번)
+#else
+        cdsgear::start(this);
+#endif
         if (visible_ && child_<=0 && now>=retry_at_) {
             const DiagnosticGateway gateway(DECK_DIR("ShiftDeck") "gateway-ip.txt");
             const char* args[]={kShiftWorker,"--host",gateway.host(),"--transport",gateway.transport(),0};  // MINI: MOST
