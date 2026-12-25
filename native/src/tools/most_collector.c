@@ -307,7 +307,7 @@ static int run_trans(uint64_t t)
         double c = (((unsigned)resp[3] << 8) | resp[4]) / 4.0;
         if (c >= -40 && c <= 200) {
             set_value(BD_TRANS, c);
-            g_observed[BD_TRANS] = t; ++st_values;
+            ++st_values;
             return 0;
         }
     }

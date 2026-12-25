@@ -109,16 +109,10 @@ def boost_over(names, slots):
     for i, (sig, num, unit, f) in enumerate(slots):
         o[str(390 + i)] = 59000 + sig * 2 + 1 if i == 8 else 61140 + sig
         g = glyphs(num)
-        if i < 8:
+        if i < 8:   # 양쪽 칸: 왼쪽부터 숫자, 바로 뒤 단위(막대는 왼쪽 칸 왼→오, 오른쪽 칸 오→왼)
             o[str(320 + i)] = (55000 if i < 4 else 61100) + round(f * 32)
             for k in range(6):
                 o[str(1400 + i * 10 + k)] = 61000 + g[k] if k < len(g) else (61060 + UNITS.index(unit) if k == len(g) else 57000)
-        elif i < 8:
-            o[str(320 + i)] = 61100 + round(f * 32)
-            at = 5 - len(g)
-            for k in range(5):
-                o[str(1400 + i * 10 + k)] = 57000 if k < at else 61000 + g[k - at]
-            o[str(1400 + i * 10 + 5)] = 61060 + UNITS.index(unit)
         else:
             o[str(328)] = 58000 + round(f * 20)
             odd = len(g) % 2 == 1

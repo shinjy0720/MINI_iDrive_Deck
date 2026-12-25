@@ -159,8 +159,7 @@ const tThr=n=>(220+5*(n-1)-32)/1.8,pThr=n=>n*5/14.5037738;
 function alertMask(){const P=st.pref;let m=0;if(P.cool&&raw(7)>tThr(P.cool))m|=1;if(P.oilt&&raw(9)>tThr(P.oilt))m|=2;if(P.oilp&&st.rpm>=600&&raw(6)<pThr(P.oilp))m|=4;return m}
 function boost(){slots().forEach(([sig,num,unit,f],i)=>{f=Math.max(0,Math.min(1,f));const gg=glyphs(num);
  set(0,390+i,i==8?59000+sig*2+1:61140+sig);
- if(i<4){set(0,320+i,55000+Math.round(f*32));for(let k=0;k<6;k++)set(0,1400+i*10+k,k<gg.length?61000+gg[k]:(k==gg.length?61060+UNITS.indexOf(unit):57000))}
- else if(i<8){set(0,320+i,61100+Math.round(f*32));for(let k=0;k<6;k++)set(0,1400+i*10+k,k<gg.length?61000+gg[k]:(k==gg.length?61060+UNITS.indexOf(unit):57000))}
+ if(i<8){set(0,320+i,(i<4?55000:61100)+Math.round(f*32));for(let k=0;k<6;k++)set(0,1400+i*10+k,k<gg.length?61000+gg[k]:(k==gg.length?61060+UNITS.indexOf(unit):57000))}
  else{set(0,328,58000+Math.round(f*20));const odd=gg.length%2==1,cells=odd?5:4,at=Math.floor((cells-gg.length)/2);
   for(let k=0;k<9;k++){const five=k<5,kk=five?k:k-5;set(0,1480+k,(five==odd&&kk>=at&&kk<at+gg.length)?61030+gg[kk-at]:57000)}set(0,1489,61080+UNITS.indexOf(unit))}});
  const P=st.pref,off=!P.cool&&!P.oilt&&!P.oilp,m=alertMask();

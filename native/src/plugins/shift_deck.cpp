@@ -72,15 +72,15 @@ class ShiftDeck : public DECK_BASE {
         gear_sm_ = k >= 5 && (v[4] == 1 || v[4] == 2) ? v[4] : 0;
     }
     // 그림 번호: 0 '-', 1 N, 2 R, 3 P, 4~13 1~10단, 14~23 S1~10, 24~33 M1~10 (gp2.py S2_GEAR)
+    // 값 고르는 순서: HUD 파일(S/M 까지, 2초 안) → iDrive 차량 정보(CDS driving.gear, 같은 수) → RPM·속도 추정(숫자만)
+    static bool known(unsigned g) { return (g >= 1 && g <= 3) || (g >= 5 && g <= 14); }   // 05/00 228 수 중 그릴 수 있는 것
     unsigned gearImage(uint64_t now) const {
-        const bool hud = gear_seen_ms_ && now - gear_seen_ms_ <= 2000;   // HUD 파일(S/M 까지)
-        // HUD 없음 → iDrive 차량 정보(CDS driving.gear, 같은 수) 직접 → 그것도 없으면 RPM·속도 추정(숫자만)
-        const unsigned g = hud ? gear_raw_ : cdsgear::g_gear;
-        if (!hud && !(g >= 1 && g <= 14))
-            return est_gear_ >= 1 && est_gear_ <= 10 ? kGearImage + 3 + est_gear_ : kGearImage;
-        if (g >= 1 && g <= 3) return kGearImage + g;
-        if (g >= 5 && g <= 14) return kGearImage + 4 + (g - 5) + (hud ? (gear_sm_ == 1 ? 10 : gear_sm_ == 2 ? 20 : 0) : 0);
-        return kGearImage;
+        unsigned g = 0, sm = 0;
+        if (gear_seen_ms_ && now - gear_seen_ms_ <= 2000 && known(gear_raw_)) { g = gear_raw_; sm = gear_sm_; }
+        else if (known(cdsgear::g_gear)) g = cdsgear::g_gear;
+        else return est_gear_ >= 1 && est_gear_ <= 10 ? kGearImage + 3 + est_gear_ : kGearImage;
+        if (g <= 3) return kGearImage + g;
+        return kGearImage + 4 + (g - 5) + (sm == 1 ? 10u : sm == 2 ? 20u : 0u);
     }
     int rpm_,kph_;
     unsigned rpm_digits_[4],kph_digits_[3]; // image last sent for each digit; ~0u = unknown
