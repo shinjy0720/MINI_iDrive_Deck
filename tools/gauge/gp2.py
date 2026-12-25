@@ -404,15 +404,33 @@ def shift_bg():
     return _down(im)
 
 
+S2_GEAR = 61500           # 0 '-', 1 N, 2 R, 3 P, 4~13 1~10단, 14~23 S1~10, 24~33 M1~10 (shift_assets.h kGearImage)
+
+
+def gear_img(k):
+    """가운데 팔각 칸 안: 위 작은 글자(기어 / S / M) + 큰 기어."""
+    x, y, w, h, c = S_OCT
+    im, d = _canvas(w, h)
+    if k == 0: top, big = "기어", "-"
+    elif k <= 3: top, big = "기어", "NRP"[k - 1]
+    else:
+        n = (k - 4) % 10 + 1
+        top = ("기어", "S", "M")[(k - 4) // 10]
+        big = str(n)
+    d.text((w * SS / 2, h * SS * 0.2), top, font=_font(KBK if top == "기어" else NUM, 16 if top == "기어" else 22), fill=RED_TXT, anchor="mm")
+    col = INK if k == 0 or k > 3 else (255, 197, 61, 255) if k == 2 else INK
+    d.text((w * SS / 2, h * SS * 0.86), big, font=_font(NUM, 140 if len(big) == 1 else 112), fill=col, anchor="ms")
+    return _down(im)
+
+
 def shift_shift_img(on):
+    """변속 알림 넘으면 팔각 테두리를 밝게(기어는 그대로 보임)."""
     x, y, w, h, c = S_OCT
     im, d = _canvas(w, h)
     if on:
-        d.polygon([(px * SS, py * SS) for px, py in octagon(w, h, c)], fill=RED)
-        d.text((w * SS / 2, h * SS / 2), "변속!", font=_font(KBK, 52), fill=INK, anchor="mm")
-    else:
-        d.text((w * SS / 2, h * SS * 0.28), "변속", font=_font(KBK, 16), fill=RED_TXT, anchor="mm")
-        d.text((w * SS / 2, h * SS * 0.6), "대기", font=_font(KBK, 40), fill=(90, 94, 102, 255), anchor="mm")
+        pts = [(px * SS, py * SS) for px, py in octagon(w, h, c)]
+        d.line(pts + [pts[0]], fill=(255, 70, 80, 255), width=12 * SS, joint="curve")
+        d.line(pts + [pts[0]], fill=(255, 220, 220, 255), width=3 * SS, joint="curve")
     return _down(im)
 
 
@@ -452,6 +470,8 @@ def shift_art(A, png):
     for color, base in ((INK, A.SH_DIGIT), (RED_TXT, A.SH_DIGIT_WARN)):
         for i, ch in enumerate("0123456789- "):
             out[base + i] = png(shift_digit(ch, color), 16)
+    for k in range(34):
+        out[S2_GEAR + k] = png(gear_img(k), 16)
     out[A.SH_OFF] = png(shift_shift_img(False))
     out[A.SH_ON] = png(shift_shift_img(True))
     for i, rpm in enumerate(A.SH_TARGETS):
@@ -479,6 +499,11 @@ def shift_layout(comps):
     _props(_find(comps, 202), x=S_RPM_C - 180, y=272, w=360, h=30)
     x, y, w, h, _ = S_OCT
     _props(_find(comps, 203), x=x, y=y, w=w, h=h)
+    # 기어(모델 76, 그림 S2_GEAR+) — 변속 알림 테두리(203) 아래에 그리도록 그 앞에
+    g = ET.Element("image", id="219", model="76")
+    _props(g, x=x, y=y, w=w, h=h)
+    pr = g.find("properties"); ET.SubElement(pr, "property", id="2", value="false"); ET.SubElement(pr, "property", id="3", value="true")
+    kids = list(comps); comps.insert(kids.index(_find(comps, 203)), g)
     _props(_find(comps, 214), x=S_PRESET[0], y=S_PRESET[1], w=S_PRESET[2], h=S_PRESET[3])
     for k, (bx0, bx1) in enumerate(s_preset_boxes()):
         _props(_find(comps, 230 + k), x=bx0, y=S_PRESET[1], w=bx1 - bx0, h=S_PRESET[3])

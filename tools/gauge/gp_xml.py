@@ -259,6 +259,7 @@ def shift(xml_text):
     for s in preview:
         states.append(s)
     gp2.shift_layout(comps)   # GP2 배치(사용자 12/26 시안)
+    ET.SubElement(models, "imageIdModel", id="76", imageId=str(gp2.S2_GEAR))   # GP2: 기어(가운데 칸)
     for m in models:          # 없앤 그림(시프트 라이트·'RPM' 글자)을 가리키던 모델은 투명으로
         if m.get("id") in ("55", "65"):
             m.set("imageId", str(A.SH_LOWER))

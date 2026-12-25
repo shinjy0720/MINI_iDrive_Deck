@@ -9,6 +9,8 @@
 #include "shift_assets.h"
 #include "ko_text.h"
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -30,6 +32,47 @@ class ShiftDeck : public DECK_BASE {
     uint64_t retry_at_;
     drive_frame frame_;
     unsigned bar_, lights_;
+    unsigned gear_shown_;   // GP2(12/26): 가운데 칸 기어 그림
+    uint64_t gear_read_ms_;
+    unsigned gear_raw_, gear_sm_;
+    uint64_t gear_seen_ms_;
+    unsigned gear_seq_;
+    // CarPlay HUD Wide View 의 HMI 쪽이 MOST 에서 읽어 쓰는 파일: "drv1 <seq> <mode> <rpm> <gear> <S/M>"
+    // gear = 05/00 228 그대로(1 N, 2 R, 3 P, 4+n 전진 n단), S/M = 1 S, 2 M. 없거나 2초 넘게 안 바뀌면 '-'.
+    void readGear(uint64_t now) {
+        if (gear_read_ms_ && now - gear_read_ms_ < 200) return;
+        gear_read_ms_ = now;
+        char b[96];
+        int fd = open("/dev/shmem/carplaymenu-drive", O_RDONLY);
+        if (fd < 0) return;
+        ssize_t n = read(fd, b, sizeof b - 1);
+        close(fd);
+        if (n <= 4 || b[0] != 'd' || b[1] != 'r' || b[2] != 'v' || b[3] != '1') return;
+        b[n] = 0;
+        unsigned v[5] = {0, 0, 0, 0, 0}, k = 0;
+        const char* c = b + 4;
+        while (*c && k < 5) {
+            while (*c == ' ') ++c;
+            bool neg = *c == '-'; if (neg) ++c;
+            unsigned x = 0; bool any = false;
+            while (*c >= '0' && *c <= '9') { x = x * 10 + static_cast<unsigned>(*c - '0'); ++c; any = true; }
+            if (!any) break;
+            v[k++] = neg ? 0 : x;
+            while (*c && *c != ' ') ++c;
+        }
+        if (k < 4) return;   // 기어 칸 없는 예전 HMI
+        if (v[0] != gear_seq_) { gear_seq_ = v[0]; gear_seen_ms_ = now; }
+        gear_raw_ = v[3] < 255 ? v[3] : 0;
+        gear_sm_ = k >= 5 && (v[4] == 1 || v[4] == 2) ? v[4] : 0;
+    }
+    // 그림 번호: 0 '-', 1 N, 2 R, 3 P, 4~13 1~10단, 14~23 S1~10, 24~33 M1~10 (gp2.py S2_GEAR)
+    unsigned gearImage(uint64_t now) const {
+        if (!gear_seen_ms_ || now - gear_seen_ms_ > 2000) return kGearImage;
+        const unsigned g = gear_raw_;
+        if (g >= 1 && g <= 3) return kGearImage + g;
+        if (g >= 5 && g <= 14) return kGearImage + 4 + (g - 5) + (gear_sm_ == 1 ? 10 : gear_sm_ == 2 ? 20 : 0);
+        return kGearImage;
+    }
     int rpm_,kph_;
     unsigned rpm_digits_[4],kph_digits_[3]; // image last sent for each digit; ~0u = unknown
     bool shift_;
@@ -64,7 +107,7 @@ class ShiftDeck : public DECK_BASE {
         data.writeUInt32(generation_);
         post(bmw::Message(0x40000003u,data),visible_ ? 16u : 150u);
     }
-    void forgetDigits() { memset(rpm_digits_,0xff,sizeof rpm_digits_); memset(kph_digits_,0xff,sizeof kph_digits_); }
+    void forgetDigits() { memset(rpm_digits_,0xff,sizeof rpm_digits_); memset(kph_digits_,0xff,sizeof kph_digits_); gear_shown_=0xffffffffu; }
     void digits(unsigned model, unsigned width, const char* text, unsigned base, bool center, unsigned* shown) {
         unsigned length=static_cast<unsigned>(strlen(text));
         unsigned offset=center && length<width ? (width-length)/2 : 0;
@@ -119,6 +162,12 @@ class ShiftDeck : public DECK_BASE {
             updateModel(57u,bmw::ImageID(shift ? kShiftOn : kShiftOff));
             shift_=shift;
         }
+        readGear(now);
+        const unsigned gi=gearImage(now);
+        if (gi!=gear_shown_) {
+            updateModel(76u,bmw::ImageID(gi));
+            gear_shown_=gi;
+        }
     }
     bool visibility(const bmw::Parcel& event) {
         bool show;
@@ -161,6 +210,7 @@ public:
               bmw::RHMIInterfaceVersion version,const bmw::Bundle& cfg,const bmw::Bundle& res)
         : DECK_BASE(d,name,maj,min,version,cfg,res),socket_(-1),child_(-1),generation_(0),
           visible_(false),target_(kDefaultTarget),retry_at_(0),bar_(0),lights_(0),
+          gear_shown_(0xffffffffu),gear_read_ms_(0),gear_raw_(0),gear_sm_(0),gear_seen_ms_(0),gear_seq_(0),
           rpm_(-2),kph_(-2),shift_(false),metric_(false) {
         memset(&frame_,0,sizeof frame_);
         forgetDigits();
