@@ -628,7 +628,7 @@ void BoostDeck::updateAssignments() {
         // 칸 이름은 그림(한글, GP 글씨체)으로: 59000 + 신호*2 (+1 세로 칸)
         // GP2: 왼쪽 4칸 = 왼쪽 맞춤(59000+신호*2), 오른쪽 4칸 = 오른쪽 맞춤(61140+신호), 가운데 = 가운데 맞춤(+1)
         updateModel(390u+i,bmw::ImageID(i==kVerticalSlot ? kKoNameImageFirst+signal*2u+1u :
-                                         i>=4 ? kNameRightFirst+signal : kKoNameImageFirst+signal*2u));
+                                         kNameRightFirst+signal));   // 12/26: 왼쪽·오른쪽 모두 숫자 왼쪽 + 이름 오른쪽(한 줄)
     }
     ko::text(this,360u,diesel_ ? ko::pick("Engine profile: Diesel","엔진 종류: 디젤") : ko::pick("Engine profile: Gasoline","엔진 종류: 가솔린"));
     updateModel(5210u,!diesel_);

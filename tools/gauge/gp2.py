@@ -195,6 +195,7 @@ def status_line(text, mark):
 # ------------------------------------------------------------------------------- 실시간 게이지(BoostDeck)
 B_LEFT_X, B_RIGHT_R = 180, 1150       # 왼쪽 칸 시작 x, 오른쪽 칸 끝 x
 B_COL_W = 280
+ROW_NUM_DY = 20                        # 칸 줄 위 → 숫자 위(한 줄 배치)
 B_ROW_TOP = (49, 136, 223, 310)       # 칸 4줄 위(이름 위)
 B_HERO = (486, 45, 352, 300, 18)      # 가운데 팔각(x, y, w, h, 모서리%)
 
@@ -284,7 +285,8 @@ def boost_layout(app, main, settings_action):
     for i in range(8):
         top = B_ROW_TOP[i % 4]
         x = B_LEFT_X if i < 4 else rx
-        _props(_find(comps, 260 + i), x=x, y=top, w=B_COL_W, h=24)
+        # 12/26(사용자 "숫자가 왼쪽, 이름이 오른쪽"): 한 줄 — 숫자는 칸 왼쪽부터, 이름은 같은 줄 오른쪽 끝(오른쪽 맞춤 그림)
+        _props(_find(comps, 260 + i), x=x, y=top + ROW_NUM_DY + 8, w=B_COL_W, h=24)
         _props(_find(comps, 280 + i), x=x, y=top + 68, w=B_COL_W, h=8)
     hx, hy, hw, hh, _ = B_HERO
     _props(_find(comps, 268), x=hx, y=hy + 30, w=hw, h=26)
@@ -300,10 +302,10 @@ def boost_layout(app, main, settings_action):
         have.add(str(mid))
     block = SMALL["p"] * 5 + 2 + 46
     for i in range(8):
-        top = B_ROW_TOP[i % 4] + 26
+        top = B_ROW_TOP[i % 4] + ROW_NUM_DY
         x0 = B_LEFT_X if i < 4 else B_RIGHT_R - block
-        if i >= 4:   # 오른쪽 칸도 왼쪽 칸처럼(사용자 12/26 "원래 좌측정렬"): 왼쪽부터 숫자, 바로 뒤에 단위 — 시작점은 4자리+°C 가 칸 끝에 닿게
-            x0 = B_RIGHT_R - (SMALL["p"] * 4 + 3 + 17) - 4
+        if i >= 4:   # 오른쪽 칸도 칸 왼쪽 끝부터 숫자, 바로 뒤에 단위
+            x0 = B_RIGHT_R - B_COL_W
         if True:   # 왼쪽부터 숫자, 바로 뒤 칸에 단위(칸 6개, 그림 폭 46 — 겹치는 곳은 투명)
             for k in range(6):
                 model(CELL_MODEL + i * 10 + k)
